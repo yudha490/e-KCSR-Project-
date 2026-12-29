@@ -9,9 +9,11 @@ use App\Models\PlantSystem;
 use App\Models\Report;
 use App\Models\ReportSystem;
 use App\Support\Reference;
+use App\Support\SystemConfig;
 use App\Support\ReportNumber;
 use App\Support\ReportOps;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 /**
  * New report — the ten-tab editor.
@@ -30,7 +32,7 @@ class ReportController extends Controller
     public const TABS = [
         ['key' => 'general', 'label' => 'General', 'built' => true],
         ['key' => 'systems', 'label' => 'Systems', 'built' => true],
-        ['key' => 'water', 'label' => 'Water', 'built' => false],
+        ['key' => 'water', 'label' => 'Water', 'built' => true],
         ['key' => 'chemicals', 'label' => 'Chemicals', 'built' => false],
         ['key' => 'inventory', 'label' => 'Chemical Inventory', 'built' => false],
         ['key' => 'monitoring', 'label' => 'Monitoring System', 'built' => false],
@@ -188,7 +190,134 @@ class ReportController extends Controller
             'cocRef' => $this->cocReference($draft, $reportSystems),
             'sysFocus' => $sysFocus,
             'opsRows' => $program ? ReportOps::rows($program) : [],
+            /* The Water tab reads the SAME focused system the grid does
+               (mockup `state.systemId`, one source for both tabs). */
+            'waterRows' => $this->waterRows($reportSystems, $sysFocus, $program),
+            /* the benchmark the grid's Cycle of Concentration is divided by */
+            'cocBench' => $draft ? $this->cocBench($draft, $reportSystems->firstWhere('id', (int) $sysFocus) ?? $reportSystems->first()) : [],
         ]);
+    }
+
+    /**
+     * Cycle of concentration for one report system, from its own water readings
+     * divided by the reference make-up's.
+     *
+     * The same rule `ReportOps::coc()` applies, reached from the Water tab where
+     * the readings are the ones just typed rather than a saved row. Answers null
+     * when either side is short, so the cell stays `—` rather than inventing a
+     * ratio from one number.
+     *
+     * @param  array<string, ?string>  $readings  column => value, this system's
+     * @return ?float
+     */
+    private function cocRatio(array $readings, array $bench): ?float
+    {
+        $ratios = [];
+        foreach (['electrical_conductivity', 'reactive_silica', 'calcium_hardness'] as $k) {
+            $mine = isset($readings[$k]) && is_numeric($readings[$k]) ? (float) $readings[$k] : null;
+            $theirs = isset($bench[$k]) && is_numeric($bench[$k]) ? (float) $bench[$k] : null;
+            if ($mine !== null && $theirs !== null && $theirs > 0) {
+                $ratios[] = $mine / $theirs;
+            }
+        }
+
+        return $ratios === [] ? null : max($ratios);
+    }
+
+    /**
+     * The reference make-up's own water readings, as a CoC benchmark.
+     *
+     * A cooling loop divides its figures by the make-up stream's
+     * (`ReportOps::coc()`); the reference is this report's choice
+     * (`coc_reference_system_id`), not the plant's default. Answers an empty
+     * array when the report has no reference or the reference has no readings,
+     * which makes the CoC row blank rather than invented.
+     *
+     * @return array<string, ?string>
+     */
+    private function cocBench(Report $report, ?ReportSystem $for): array
+    {
+        $refId = $report->coc_reference_system_id;
+        if ($refId === null || $for === null) {
+            return [];
+        }
+        $ref = $report->systems()->with('water')->get()
+            ->first(fn ($s) => (int) $s->plant_system_id === (int) $refId);
+        /* the system it is asked FOR must not be the same row: dividing a
+           reading by itself is a ratio of 1, not a cycle */
+        if ($ref === null || $ref->id === $for->id || $ref->water === null) {
+            return [];
+        }
+
+        return [
+            'electrical_conductivity' => $ref->water->electrical_conductivity,
+            'reactive_silica' => $ref->water->reactive_silica,
+            'calcium_hardness' => $ref->water->calcium_hardness,
+        ];
+    }
+
+    /**
+     * The focused system's water rows, ready to print.
+     *
+     * The set is the system's SAVED settings block -- `settings['water']['params']`,
+     * the one key the master-data editor writes and `parameterCount()` reads.
+     * It is not the ERD's 22 columns: a parameter nobody configured has no
+     * band, and a band-less row is noise on a visit sheet. This is the mockup's
+     * `D.paramsFor(sys)`, expressed in the shape this project stores.
+     *
+     * @return list<array{key:string,column:?string,name:string,unit:string,value:?string,lo:?float,hi:?float,trace:bool,calc:bool,not_tested:bool}>
+     */
+    private function waterRows(Collection $reportSystems, $sysFocus, ?string $program): array
+    {
+        $focus = $reportSystems->firstWhere('id', (int) $sysFocus) ?? $reportSystems->first();
+        $system = $focus?->plantSystem;
+        if (! $focus || ! $system || ! $program) {
+            return [];
+        }
+
+        $configured = (array) ($system->settings['water']['params'] ?? []);
+        $names = [];
+        foreach (SystemConfig::waterMaster() as $raw) {
+            $names[SystemConfig::waterKey($raw)] = [SystemConfig::waterName($raw), SystemConfig::waterUnit($raw)];
+        }
+
+        /* a computed row is printed from its neighbours, not typed -- the same
+           three the mockup names in `WATER_CALC` */
+        /* the catalogue's own slugs, not the column names: `Langelier Inder`
+           and `Ryznar Index` are what a system is configured with, and they
+           are the keys `WATER_CALC` names in the mockup too */
+        $calcKeys = ['cycle_of_concentration', 'langelier_inder', 'ryznar_index'];
+        $stored = (array) ($focus->water?->getAttributes() ?? []);
+        $order = array_flip(array_merge(SystemConfig::standardWater($program), SystemConfig::waterMasterKeys()));
+
+        $notTested = (array) ($focus->water?->not_tested ?? []);
+
+        $rows = [];
+        foreach (array_keys($configured) as $key) {
+            $key = (string) $key;
+            $band = (array) $configured[$key];
+            [$name, $unit] = $names[$key] ?? [ucfirst(str_replace('_', ' ', $key)), ''];
+            $rows[] = [
+                'key' => $key,
+                'column' => SystemConfig::waterColumn($key),
+                'name' => $name,
+                'unit' => $unit,
+                'value' => ($col = SystemConfig::waterColumn($key)) !== null
+                    && isset($stored[$col]) && $stored[$col] !== null ? (string) $stored[$col] : null,
+                'lo' => isset($band['lo']) && is_numeric($band['lo']) ? (float) $band['lo'] : null,
+                'hi' => isset($band['hi']) && is_numeric($band['hi']) ? (float) $band['hi'] : null,
+                'trace' => ! empty($band['trace']),
+                'calc' => in_array($key, $calcKeys, true),
+                'not_tested' => in_array($key, $notTested, true),
+            ];
+        }
+
+        /* the program's own order first, then the rest -- a system holding a
+           parameter outside this program's standard set still gets its row,
+           after the set it is actually held to here */
+        usort($rows, fn ($a, $b) => ($order[$a['key']] ?? PHP_INT_MAX) <=> ($order[$b['key']] ?? PHP_INT_MAX));
+
+        return $rows;
     }
 
     /**
@@ -214,6 +343,16 @@ class ReportController extends Controller
             'coc_reference' => 'nullable|integer',
             'ops' => 'array',
             'ops.*' => 'array',
+            'water' => 'array',
+            /* a reading is what the lab wrote: `<0.1`, `ND`, or a number. A
+               free string would let a stray click overwrite a recorded figure
+               with anything at all. */
+            'water.*' => ['nullable', 'string', 'max:50', 'regex:/^(<|>)?\s*\d*\.?\d+$|^ND$/i'],
+            'water_time' => ['nullable', 'string', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            /* the Include switches: ON means "in the report". The stored
+               complement is `not_tested`, built below. */
+            'water_include' => 'array',
+            'water_include.*' => 'string|max:100',
         ]);
 
         $report = isset($data['draft'])
@@ -270,14 +409,21 @@ class ReportController extends Controller
                a boiler's condensate recovery and demineralised flag live in
                master data, not on this grid, and the rules read them. */
             $cfg = (array) ($sys->plantSystem?->settings['operating'] ?? []);
+            /* a computed row reads from both tabs: the water readings are where
+               Cycle of Concentration gets its own side of the ratio */
+            $calcSrc = $values + (array) ($sys->water?->getAttributes() ?? []);
             foreach (ReportOps::rows($data['program']) as $row) {
                 if ($row[3] !== 'calc') {
                     continue;
                 }
-                $d = ReportOps::derived($row[0], $values, [
+                $d = ReportOps::derived($row[0], $calcSrc, [
                     'program' => $data['program'],
                     'percent_condensate_recovery' => $cfg['percent_condensate_recovery'] ?? null,
                     'is_demineralized' => (bool) ($cfg['is_demineralized_as_bfw'] ?? false),
+                    /* the CoC row divides by the reference make-up's readings,
+                       which live on this report's Water tab */
+                    'coc_bench' => $this->cocBench($report, $sys)
+                        + ['water_coc' => null],
                 ]);
                 if ($d !== null) {
                     $values[$row[0]] = round($d, 6);
@@ -285,6 +431,95 @@ class ReportController extends Controller
             }
 
             $sys->operational()->updateOrCreate([], $values);
+        }
+
+        /* The Water tab posts its readings on the same form. Only the focused
+           report system takes them — the tab shows one system at a time, and a
+           reading typed for system A must never land on system B. Values stay
+           TEXT (`<0.1`, `ND`): a cast to float here would drop what the lab
+           wrote. The two computed indices are stored from the server's own
+           rule, never from the POST. */
+        $waterFor = $report->systems->firstWhere('id', (int) ($data['system'] ?? 0));
+        /* an empty `water` map on a form that never showed the Water tab must
+           not wipe what an earlier visit stored, so the block runs only when the
+           request actually carried water fields */
+        if ($waterFor !== null && array_key_exists('water', $data)) {
+            $values = [];
+            foreach ($this->waterRows(collect([$waterFor]), $waterFor->id, $data['program']) as $row) {
+                if ($row['calc']) {
+                    continue;
+                }
+                /* an excluded row is "not tested this visit": its reading is
+                   cleared rather than kept, which is what the switch means.
+                   The form posts what is INCLUDED, so exclusion is the
+                   complement — and a parameter this system offers but whose box
+                   the reader switched off is excluded. */
+                $excluded = ! in_array($row['key'], (array) ($data['water_include'] ?? []), true);
+                /* the row names a CATALOGUE slug; the table stores the ERD's
+                   column. A parameter with no column is configurable but not
+                   reportable, so it is skipped rather than guessed at. */
+                $col = SystemConfig::waterColumn($row['key']);
+                if ($col === null) {
+                    continue;
+                }
+                $values[$col] = ! $excluded && isset($data['water'][$row['key']])
+                    && trim((string) $data['water'][$row['key']]) !== ''
+                        ? (string) $data['water'][$row['key']]
+                        : null;
+            }
+            /* which ones were left out, so a blank on the report is not read as
+               an omission (a NOT NULL-able flag per parameter would need a table
+               of its own; the list is read as a whole) */
+            /* Only a parameter the reader can switch counts: the three computed
+               rows have no Include box, so nobody excluded them — listing them
+               made one switched-off parameter read as four (measured 29 Dec
+               2026). */
+            $switchable = [];
+            foreach ($this->waterRows(collect([$waterFor]), $waterFor->id, $data['program']) as $row) {
+                if (! $row['calc']) {
+                    $switchable[] = $row['key'];
+                }
+            }
+            $values['not_tested'] = array_values(array_diff(
+                $switchable,
+                (array) ($data['water_include'] ?? [])
+            ));
+            $values['sampling_time'] = $data['water_time'] ?? null;
+            $values['sample_name'] = $waterFor->system_name_snapshot ?? $waterFor->plantSystem?->name;
+
+            /* the indices read other water readings, so they are computed from
+               the map just built — a value the browser sends is ignored */
+            /* Cycle of concentration is the one computed reading the WATER tab
+               stores: every blowdown and make-up figure on the Systems grid is
+               divided by it, so if this row stayed empty those three rows went
+               blank no matter what the engineer typed (measured 29 Dec 2026). */
+            $bench = $this->cocBench($report, $waterFor);
+            $coc = $this->cocRatio($values, $bench);
+            if ($coc !== null) {
+                $values['cycle_of_concentration'] = round($coc, 6);
+            }
+
+            $calcOf = [
+                'langelier_inder' => 'langelier_saturation_index',
+                'ryznar_index' => 'ryznar_corrosion_index',
+            ];
+            foreach ($calcOf as $slug => $rule) {
+                $col = SystemConfig::waterColumn($slug);
+                if ($col === null) {
+                    continue;
+                }
+                /* the return temperature is a SYSTEMS-tab figure, and both
+                   indices read it — without it the server stored NULL while the
+                   screen (which has it) showed a number. Measured. */
+                $d = ReportOps::derived($rule, $values + [
+                    'return_cw_temperature' => $waterFor->operational?->return_cw_temperature,
+                ]);
+                if ($d !== null) {
+                    $values[$col] = round($d, 6);
+                }
+            }
+
+            $waterFor->water()->updateOrCreate([], $values);
         }
 
         return redirect()

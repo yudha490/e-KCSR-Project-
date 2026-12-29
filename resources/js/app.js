@@ -2,6 +2,7 @@ import './bootstrap';
 import './confirm';
 import './dialog';
 import './panel';
+import { gridCalc, waterCalc } from './grid-calc';
 import gsap from 'gsap';
 import { initLoginBg } from './login-bg';
 import { initSelects, refreshSelect, syncDates } from './select';
@@ -186,3 +187,9 @@ document.addEventListener('DOMContentLoaded', function () {
         if (wrap) wrap.classList.toggle('on');
     });
 });
+
+/* The inline script on the report page runs BEFORE this module (see the
+   anti-flicker note about ES modules), so it cannot `import`. It calls this
+   global instead; the definition still lives in one file. */
+window.ekcsrGridCalc = gridCalc;
+window.ekcsrWaterCalc = waterCalc;

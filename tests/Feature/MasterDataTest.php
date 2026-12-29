@@ -1028,7 +1028,10 @@ class MasterDataTest extends TestCase
             return array_map(fn ($v) => $v === '' ? 'None' : $v, $lbl[1]);
         };
 
-        $this->assertSame(['Edit', 'Plants', 'Delete'], $rowButtons('customers'));
+        /* View is offered on every tab, customers included (user, 29 Dec 2026):
+           the row prints the short fields, the panel is where the record's PICs
+           and additional fields can be read without opening Edit. */
+        $this->assertSame(['Edit', 'View', 'Plants', 'Delete'], $rowButtons('customers'));
         $this->assertSame(['Edit', 'View', 'Systems', 'Delete'], $rowButtons('plants'));
         $this->assertSame(['Edit', 'View', 'Delete'], $rowButtons('systems'));
         /* A seeded name is dosed by nothing, so its row is the tag AND Delete —

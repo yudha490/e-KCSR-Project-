@@ -362,6 +362,51 @@ class SystemConfig
         return trim(preg_replace('/^_|_$/', '', preg_replace('/[^a-z0-9]+/', '_', strtolower(trim($raw)))), '_');
     }
 
+    /**
+     * Catalogue slug → the `water_quality_parameters` column that stores it.
+     *
+     * Two names for the same thing, and neither can be derived from the other:
+     * the slug is the production app's `_data.js` key (a system is configured
+     * with it), the column is the ERD's (a reading is stored in it). Only the
+     * twenty-two the report actually records have a column; the other
+     * twenty-four are configurable but not reported, and `waterColumn()`
+     * answers null for them so a save can skip rather than invent one.
+     */
+    public static function waterColumn(string $key): ?string
+    {
+        return self::WATER_COLUMN[$key] ?? null;
+    }
+
+    private const WATER_COLUMN = [
+        'turbidity_ftu' => 'turbidity',
+        'ph_at_25_c' => 'ph',
+        'electrical_conductivity_s_cm' => 'electrical_conductivity',
+        'm_alkalinity_mg_caco3_i' => 'm_alkalinity',
+        'p_alkalinity_mg_caco3_i' => 'p_alkalinity',
+        't_hardness_mg_caco3_i' => 'total_hardness',
+        'ca_hardness_mg_caco3_i' => 'calcium_hardness',
+        'chloride_ion_mg_ci_i' => 'chloride_ion',
+        'silica_mg_sio2_l' => 'reactive_silica',
+        'total_iron_mg_fe_l' => 'total_iron',
+        'total_phosphate_mg_po4_l' => 'total_phosphate',
+        'phosphate_ion_mg_po4_i' => 'phosphate_ion',
+        'free_residual_chlorine_mg_cl2_l' => 'residual_chlorine',
+        'nt_factor' => 'nt_factor',
+        'cycle_of_concentration' => 'cycle_of_concentration',
+        'langelier_inder' => 'langelier_saturation_index',
+        'ryznar_index' => 'ryznar_corrosion_index',
+        'ksp_talc' => 'ksp_talc',
+        'enstenite_silica_index' => 'estenite_scaling_index',
+        'ratio_p_alkalinity_sio2' => 'ratio_p_alkalinity_silica',
+    ];
+
+    /** Every catalogue key, in catalogue order — the ordering tail for a row
+     *  set that starts with the program's own list. */
+    public static function waterMasterKeys(): array
+    {
+        return array_map(fn ($raw) => self::waterKey($raw), self::waterMaster());
+    }
+
     /** `"Chloride ion (mg CI/I)"` → `"Chloride ion"`. */
     public static function waterName(string $raw): string
     {

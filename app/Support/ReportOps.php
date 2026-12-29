@@ -106,18 +106,82 @@ class ReportOps
         return match ($key) {
             'windage_loss', 'leakage_rate' => $circ === null ? null : $circ * 5e-4,
             'estimated_evaporation_loss' => $evap,
+            /* Cycle of concentration is itself a computed row on this grid: it has
+               no stored reading, so the blowdown below cannot look it up in `$v`.
+               It is the same rule as the CoC row, called rather than read. */
             'estimated_total_blowdown' => ($sys['program'] ?? null) === 'BWS'
                 ? self::blowdownBws($v)
-                : self::blowdown($evap, $n('cycle_of_concentration')),
-            'est_mu_water_rate' => ($evap === null || self::blowdown($evap, $n('cycle_of_concentration')) === null)
-                ? null : $evap + self::blowdown($evap, $n('cycle_of_concentration')),
-            'cycle_of_concentration' => self::coc($v, $sys),
+                /* a CoC the report stored wins: it is what the printed Water tab
+                   shows. Only when there is none does the row compute its own — the
+                   cooling loop's ratio against the reference make-up. */
+                : self::blowdown($evap, $n('cycle_of_concentration') ?? self::coc($v, $sys)),
+            'est_mu_water_rate' => (function () use ($evap, $v, $sys, $n) {
+                $b = self::blowdown($evap, $n('cycle_of_concentration') ?? self::coc($v, $sys));
+
+                return ($evap === null || $b === null) ? null : $evap + $b;
+            })(),
+            /* The Water tab STORES a CoC, and that is the figure the report
+               prints — a stored value is the record of what was shown, the same
+               rule every other reported figure follows. The ratio is only the
+               fallback for a system whose water readings never produced one. */
+            'cycle_of_concentration' => $n('cycle_of_concentration') ?? self::coc($v, $sys),
             'condensate_recovery' => self::condensate($v, $sys),
             'recovery_rate' => ($n('permeate_flow_rate') === null || ! $n('ro_feed_rate'))
                 ? null : $n('permeate_flow_rate') / $n('ro_feed_rate') * 100,
             'operation_journey' => self::journey($v),
+            /* The Water tab's two indices (mockup new-report.html:2602,2607).
+               Both read calcium hardness, M alkalinity, pH and the return
+               temperature, so they live here where the grid's own derived
+               figures live — one rule, not a browser copy that can drift. */
+            'langelier_saturation_index' => self::lsi($v),
+            'ryznar_corrosion_index' => self::ryznar($v),
             default => null,
         };
+    }
+
+    /**
+     * LSI's four inputs and its temperature factor. Null when any is blank or
+     * when a log10 input is not positive: a zero calcium hardness has no index,
+     * it does not have index 0.
+     *
+     * @return array{ca:float,alk:float,ph:float,t:float,fT:float}|null
+     */
+    private static function lsiInputs(array $v): ?array
+    {
+        $n = fn ($k) => isset($v[$k]) && is_numeric($v[$k]) ? (float) $v[$k] : null;
+        $ca = $n('calcium_hardness');
+        $alk = $n('m_alkalinity');
+        $ph = $n('ph');
+        $t = $n('return_cw_temperature');
+        if ($ca === null || $alk === null || $ph === null || $t === null || $ca <= 0 || $alk <= 0) {
+            return null;
+        }
+
+        return ['ca' => $ca, 'alk' => $alk, 'ph' => $ph, 't' => $t, 'fT' => $t >= 350 ? 0.2 : 0.1];
+    }
+
+    /** Langelier saturation index — positive scales, negative corrodes. */
+    private static function lsi(array $v): ?float
+    {
+        $i = self::lsiInputs($v);
+        if ($i === null) {
+            return null;
+        }
+
+        return $i['ph'] - (9.3 - $i['fT'] + (2.617 * 10 ** (-0.0044515 * ($i['t'] + 10))
+            - (1.026 * log10($i['ca']) - 0.4478) - (1.0239 * log10($i['alk']) - 0.046)));
+    }
+
+    /** Ryznar stability index — 2× the same saturation term minus pH. */
+    private static function ryznar(array $v): ?float
+    {
+        $i = self::lsiInputs($v);
+        if ($i === null) {
+            return null;
+        }
+
+        return 2 * (9.3 - $i['fT'] + (1.9242377153805807
+            - (1.026 * log10($i['ca']) - 0.4478) - (1.0239 * log10($i['alk']) - 0.046))) - $i['ph'];
     }
 
     private static function blowdown(?float $evap, ?float $coc): ?float
@@ -137,20 +201,41 @@ class ReportOps
         return ($s === null || $f === null) ? null : $s - $f;
     }
 
-    /** A boiler's CoC is feed ÷ (feed − steam) once the feed is demineralised;
-     *  anything else has nothing to divide. */
+    /**
+     * Cycle of concentration.
+     *
+     * A boiler divides feed by (feed − steam), once the feed is demineralised.
+     * A cooling loop has no such column: it is the make-up stream's reading
+     * over this system's own, taking the largest of conductivity, silica and
+     * calcium hardness — the mockup's `cocRatio` (new-report.html:2638), where
+     * the system's figures arrive as `$v` and the reference make-up's as
+     * `$sys['coc_bench']['<key>']`. Both are read from this report's stored
+     * water readings, so the Water tab and this grid cannot disagree.
+     */
     private static function coc(array $v, array $sys): ?float
     {
+        $bench = (array) ($sys['coc_bench'] ?? []);
+        if ($bench !== []) {
+            $ratios = [];
+            foreach (['electrical_conductivity', 'reactive_silica', 'calcium_hardness'] as $k) {
+                $mine = isset($v[$k]) && is_numeric($v[$k]) ? (float) $v[$k] : null;
+                $theirs = isset($bench[$k]) && is_numeric($bench[$k]) ? (float) $bench[$k] : null;
+                if ($mine !== null && $theirs !== null && $theirs > 0) {
+                    $ratios[] = $mine / $theirs;
+                }
+            }
+
+            return $ratios === [] ? null : max($ratios);
+        }
+
         $f = isset($v['boiler_feed_water_rate']) && is_numeric($v['boiler_feed_water_rate'])
             ? (float) $v['boiler_feed_water_rate'] : null;
         $s = isset($v['steam_rate']) && is_numeric($v['steam_rate']) ? (float) $v['steam_rate'] : null;
         if (($sys['is_demineralized'] ?? false) && $f !== null && $s !== null && $f - $s > 0) {
             return $f / ($f - $s);
         }
-        /* An open/closed cooling report takes its CoC from the Water tab
-           against the benchmark column. That tab is not built, so there is
-           nothing to divide by and the row stays `—`.
-           ponytail: wire to water_quality_parameters when the Water tab lands. */
+        /* no make-up reference chosen for this report: nothing to divide by,
+           so the row stays `—` rather than inventing a ratio */
         return isset($sys['water_coc']) && is_numeric($sys['water_coc']) ? (float) $sys['water_coc'] : null;
     }
 
