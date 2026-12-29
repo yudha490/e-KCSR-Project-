@@ -1,0 +1,3020 @@
+/* The font is NOT imported here. `@import` inside a stylesheet is the worst
+   of the three ways to load one: the browser cannot discover it until this
+   whole file has been fetched and parsed, so the chain is
+   HTML → app.css → fonts.googleapis.com → fonts.gstatic.com → Inter. Two
+   extra round-trips, both blocking text, and every navigation paid them
+   again. The <link> tags live in layouts/app.blade.php's <head> with
+   preconnect, which starts the handshake while the HTML is still parsing.
+   Do not move it back: an @import here also cannot be preloaded. */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* `hidden` is the attribute the markup means when it says "not here", and the
+   UA's `[hidden]{display:none}` is only one specificity step above nothing — any
+   class setting a display (`.sysed-flag{display:inline-flex}`,
+   `.mon-card{display:flex}`) silently un-hides it. Restored once, at the root of
+   the cascade, so an element marked hidden is never a flex item that still
+   occupies a gap. */
+[hidden] { display: none !important; }
+
+/* ============================================================
+   Tokens — lifted from mockup/_ui.css so the app and the mockup
+   cannot drift apart. Tailwind colours point at these variables
+   (tailwind.config.js), so dark mode is automatic.
+   ============================================================ */
+:root {
+    --bg: #FFFFFF;
+    --surface: #F7F9FC;
+    --ink: #16233A;
+    --muted: #5B6472;
+    /* Was #94A0B0, the mockup's own figure — 2.65:1 on white, under the 4.5:1
+       a label has to reach. These labels are 10–11.5px uppercase, the hardest
+       text on the screen to read, so the token moves rather than the design:
+       #69737F measures 4.82:1 on white and 4.57:1 on --surface. */
+    --faint: #69737F;
+    /* the track of an OFF switch. It used to be --rule (1.23:1 on white), so a
+       switch that was simply off vanished and only the ON ones read as
+       controls. 3:1 is the WCAG minimum for a control's own boundary. */
+    --sw-off: #85909E;
+    --rule: #E3E8EF;
+    --rowline: #F0F3F7;
+    --card: #FFFFFF;
+    --blue: #0070C0;
+    --blue-deep: #005A9E;
+    --blue-tint: #E6F1FA;
+    --blue-tint2: #F2F8FD;
+    --blue-line: #BFDCF2;
+    --on-blue: #FFFFFF;
+    --ok: #16784A;
+    --warn: #A05200;
+    --bad: #B03A3A;
+    --tag-ok: #E4F5EC;
+    --tag-warn: #FFF4E0;
+    --tag-bad: #FDECEC;
+    --danger-line: #EED4D4;
+    --danger-bg: #FDF7F7;
+    --danger-hover: #DFB5B5;
+    --scroll: #CBD5E1;
+    --scroll-h: #AAB7C8;
+
+    --rail: 76px;
+    --nav: 264px;
+    --zoom: 0.9;
+    --gap: 12px;
+    --topbar: 64px;
+    --rfloat: 16px;
+    --pad: 22px;
+    --sb: 10px;
+    color-scheme: light;
+}
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0B0D10;
+    --surface: #111418;
+    --ink: #E9ECF1;
+    --muted: #8F98A5;
+    /* 4.06:1 on --card, still short. 5.76:1 after. */
+    --faint: #89929F;
+    --sw-off: #5C6675;
+    --rule: #20252C;
+    --rowline: #191E24;
+    --card: #13161B;
+    --blue: #3D9BF0;
+    --blue-deep: #7CC0FA;
+    --blue-tint: #0F2438;
+    --blue-tint2: #0C1B29;
+    --blue-line: #1F4A6E;
+    --on-blue: #08121C;
+    --ok: #4EC08D;
+    --warn: #E0A33F;
+    --bad: #E57070;
+    --tag-ok: #0F2A1D;
+    --tag-warn: #2E2611;
+    --tag-bad: #2B1618;
+    --danger-line: #4E2A2A;
+    --danger-bg: #1F1315;
+    --danger-hover: #6E3636;
+    --scroll: #2E343D;
+    --scroll-h: #3D444E;
+}
+
+@layer base {
+    html { zoom: var(--zoom); height: 100%; }
+    body {
+        font-family: Inter, system-ui, sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+        -webkit-font-smoothing: antialiased;
+    }
+    body.shell { height: 100%; overflow: hidden; }
+    h1, h2, h3, h4 { text-wrap: balance; }
+    p { text-wrap: pretty; }
+}
+
+@layer components {
+    /* ============================================================
+       Floating shell — the mockup's rail + topbar
+       ============================================================ */
+    .app { display: flex; height: 100%; }
+
+    .sidenav {
+        position: fixed;
+        left: var(--gap);
+        top: var(--gap);
+        bottom: var(--gap);
+        z-index: 30;
+        width: var(--rail);
+        overflow: hidden;
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: var(--rfloat);
+        box-shadow: 0 8px 26px rgba(16, 35, 58, .09);
+        display: flex;
+        flex-direction: column;
+        padding: 18px 0 16px;
+        transition: width .26s cubic-bezier(.4, 0, .2, 1), box-shadow .26s ease;
+    }
+    .sidenav:hover,
+    body.open-nav .sidenav {
+        width: var(--nav);
+        box-shadow: 0 14px 38px rgba(16, 35, 58, .14);
+    }
+
+    .brand {
+        display: flex;
+        align-items: center;
+        height: 48px;
+        padding: 0 0 0 17.1px;
+        margin-bottom: 12px;
+        flex: 0 0 auto;
+    }
+    .brand .logo { width: 40px; height: 40px; object-fit: contain; flex: 0 0 40px; }
+    .brand .txt {
+        margin-left: 15px;
+        white-space: nowrap;
+        opacity: 0;
+        transform: translateX(-6px);
+        transition: opacity .16s ease, transform .16s ease;
+    }
+    .brand .txt b { font-size: 14.5px; letter-spacing: -.01em; display: block; }
+    .brand .txt span { font-size: 11px; color: var(--muted); font-weight: 500; }
+    .sidenav:hover .brand .txt,
+    body.open-nav .brand .txt { opacity: 1; transform: none; transition-delay: .06s; }
+
+    /* the rail has more links than a laptop-height window: with the groups
+       opened the list is ~934px in a ~624px box, and overflow:hidden simply
+       swallowed Account, Settings and Sign out. Scroll it instead, while the
+       rail is expanded — a collapsed rail never overflows, and a scrollbar
+       eating 10px of a 76px rail is worse than none. */
+    .list { flex: 1; min-height: 0; overflow: hidden; }
+    .sidenav:hover .list,
+    body.open-nav .list {
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scrollbar-color: var(--scroll) transparent;
+    }
+    .sidenav:hover .list::-webkit-scrollbar,
+    body.open-nav .list::-webkit-scrollbar { width: 8px; }
+    .sidenav:hover .list::-webkit-scrollbar-thumb,
+    body.open-nav .list::-webkit-scrollbar-thumb {
+        background: var(--scroll);
+        border-radius: 8px;
+    }
+    .sidenav:hover .list::-webkit-scrollbar-track,
+    body.open-nav .list::-webkit-scrollbar-track { background: transparent; }
+
+    .grp {
+        font-size: 11px;
+        letter-spacing: .09em;
+        text-transform: uppercase;
+        color: var(--faint);
+        font-weight: 600;
+        padding: 0 20px;
+        height: 10px;
+        overflow: hidden;
+        white-space: nowrap;
+        opacity: 0;
+        transition: opacity .16s ease, padding .18s ease, height .18s ease;
+    }
+    .sidenav:hover .grp,
+    body.open-nav .grp { padding: 16px 20px 8px; height: auto; opacity: 1; transition-delay: .06s; }
+
+    .item {
+        display: flex;
+        align-items: center;
+        height: 42px;
+        margin: 0 14px;
+        padding: 0 0 0 12.11px;
+        border-radius: 12px;
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 14.5px;
+        font-weight: 500;
+        white-space: nowrap;
+        position: relative;
+        cursor: pointer;
+        transition: background .16s ease, color .16s ease, height .18s ease, margin .18s ease;
+    }
+    .sidenav:hover .item,
+    body.open-nav .item { height: 46px; margin: 2px 14px; padding: 0 13px 0 12.11px; }
+    .item svg {
+        width: 22px;
+        height: 22px;
+        flex: 0 0 22px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    .item:hover { background: var(--blue-tint); color: var(--blue-deep); }
+    .item.on { background: var(--blue); color: var(--on-blue); font-weight: 600; }
+    .item.on .badge { background: rgba(255, 255, 255, .24); color: var(--on-blue); }
+
+    .item .label {
+        margin-left: 15px;
+        opacity: 0;
+        transform: translateX(-6px);
+        transition: opacity .16s ease, transform .16s ease;
+    }
+    .sidenav:hover .item .label,
+    body.open-nav .item .label { opacity: 1; transform: none; transition-delay: .06s; }
+
+    /* the collapsed rail shows the icon only: the label is still in the box
+       (it is the row's accessible name and its tooltip stays on the link) but
+       it must not paint. Without this a row whose title is longer than the
+       rail — "Calendar", "Historical data" — printed its letters out past the
+       icon as stray "...endar", "Historical data". */
+    body:not(.open-nav) .sidenav:not(:hover) .item .label { opacity: 0; }
+
+    /* the rail is expanded two ways — hover, or a click that sets
+       body.open-nav — so the collapsed layout has to key on NEITHER.
+       Keying on body:not(.open-nav) alone left a rail that was open by click
+       with every row's children absolutely positioned on top of the icon:
+       icon, badge and label all landed on the same pixel. */
+    body:not(.open-nav) .sidenav:not(:hover) .item > *:not(:first-child) { position: absolute; }
+
+    .item .badge {
+        margin-left: auto;
+        background: var(--blue-tint);
+        color: var(--blue-deep);
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 7px;
+        border-radius: 20px;
+        font-variant-numeric: tabular-nums;
+        opacity: 0;
+        transition: opacity .16s ease;
+    }
+    .sidenav:hover .item .badge,
+    body.open-nav .item .badge { opacity: 1; }
+
+    /* group rows: a destination AND a door. A row that owns a sub-menu carries
+       a chevron; the sub itself is a 0fr → 1fr grid row so it animates to its
+       own height with no magic number to keep in step. */
+    .item .chev {
+        margin-left: auto;
+        width: 14px;
+        height: 14px;
+        flex: 0 0 14px;
+        opacity: 0;
+        transition: opacity .16s ease, transform .2s ease;
+    }
+    .sidenav:hover .item .chev,
+    body.open-nav .item .chev { opacity: .5; }
+    .group.open > .item .chev { transform: rotate(90deg); }
+
+    .sub {
+        display: grid;
+        grid-template-rows: 0fr;
+        transition: grid-template-rows .22s ease, margin .22s ease;
+    }
+    .sub > div { overflow: hidden; }
+    .group:hover .sub,
+    .group.open .sub { grid-template-rows: 1fr; margin: 2px 0 4px; }
+    /* the rail is 76px wide: a sub-menu laid out inside it is clipped into
+       stray slivers of text, so it only exists while the rail is expanded.
+       body.open-nav is the app's own "rail open" switch (touch / click), so a
+       group opened without a pointer still shows its links. */
+    .sidenav:not(:hover) .sub { grid-template-rows: 0fr; margin: 0; }
+    body.open-nav .sidenav .group:hover .sub,
+    body.open-nav .sidenav .group.open .sub { grid-template-rows: 1fr; margin: 2px 0 4px; }
+
+    .sub a {
+        display: flex;
+        align-items: center;
+        height: 35px;
+        margin: 0 14px;
+        padding: 0 13px 0 50px;
+        border-radius: 10px;
+        font-size: 13.5px;
+        color: var(--muted);
+        text-decoration: none;
+        white-space: nowrap;
+        position: relative;
+    }
+    .sub a::before {
+        content: "";
+        position: absolute;
+        left: 34px;
+        top: 0;
+        bottom: 0;
+        width: 1px;
+        background: var(--rule);
+    }
+    .sub a:hover { color: var(--blue); background: var(--blue-tint2); }
+    .sub a.on { color: var(--blue-deep); font-weight: 600; }
+    .sub a.on::after {
+        content: "";
+        position: absolute;
+        left: 31px;
+        top: 50%;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--blue);
+        transform: translateY(-50%);
+        box-shadow: 0 0 0 2px var(--surface);
+    }
+    .sub b { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--faint); }
+
+    .sidenav > form { flex: 0 0 auto; }
+    .sidenav > form .item { width: calc(100% - 28px); background: none; border: 0; text-align: left; font-family: inherit; }
+    .sidenav > form .item:hover { background: var(--blue-tint); color: var(--blue-deep); }
+
+    /* main column */
+    .main {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        margin-left: calc(var(--rail) + var(--gap) * 2);
+        position: relative;
+    }
+    .main::before {
+        content: "";
+        position: fixed;
+        z-index: 24;
+        pointer-events: none;
+        top: 0;
+        left: calc(var(--rail) + var(--gap) * 2);
+        /* the backdrop behind the floating topbar — follows `.top` exactly,
+           or a hairline of page content shows past the bar's right end */
+        right: max(var(--gap), var(--sb));
+        height: calc(var(--gap) + var(--topbar));
+        background: var(--bg);
+    }
+
+    .top {
+        position: fixed;
+        z-index: 25;
+        top: var(--gap);
+        left: calc(var(--rail) + var(--gap) * 2);
+        /* The topbar floats on the VIEWPORT, the page scrolls in `.body`, and
+           `.body`'s content area is narrower than the viewport by exactly the
+           scrollbar. Pinning `right` to `--gap` alone therefore put the bar's
+           right edge a scrollbar's width to the RIGHT of every card, button
+           and table under it — the Add button looked nudged inward on a wide
+           screen and the action column did not line up with the avatar.
+           `max(gap, sb)` and `.body`'s `max(0, gap - sb)` padding are the two
+           halves of one rule and must move together: whichever is larger owns
+           the right edge, so both land on the same vertical line at every
+           scrollbar width and on platforms with overlay scrollbars (sb = 0). */
+        right: max(var(--gap), var(--sb));
+        height: var(--topbar);
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        padding: 0 var(--pad);
+        border: 1px solid var(--rule);
+        border-radius: var(--rfloat);
+        background: var(--card);
+        box-shadow: 0 6px 20px rgba(16, 35, 58, .07);
+    }
+    .top > :first-child { margin-right: auto; min-width: 0; }
+    .top h1 { font-size: 24px; font-weight: 600; letter-spacing: -.015em; line-height: 1.15; }
+    .crumb { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+
+    .icobtn {
+        width: 42px;
+        height: 42px;
+        flex: 0 0 42px;
+        border-radius: 11px;
+        border: 1px solid var(--rule);
+        background: var(--card);
+        display: grid;
+        place-items: center;
+        color: var(--muted);
+        position: relative;
+        font: inherit;
+        cursor: pointer;
+        padding: 0;
+    }
+    .icobtn:hover { border-color: var(--blue-line); color: var(--ink); }
+    .icobtn:disabled { cursor: not-allowed; opacity: .55; }
+    .icobtn svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+    .tbtn .sun { display: none; }
+    html[data-theme="dark"] .tbtn .sun { display: block; }
+    html[data-theme="dark"] .tbtn .moon { display: none; }
+    .langbtn { font-size: 12.5px; font-weight: 700; letter-spacing: .4px; }
+
+    .me { display: flex; align-items: center; gap: 11px; padding-left: 8px; }
+    .me .av {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: var(--blue-tint);
+        color: var(--blue-deep);
+        display: grid;
+        place-items: center;
+        font-weight: 600;
+        font-size: 13.5px;
+    }
+    .me b { font-size: 14px; font-weight: 600; display: block; line-height: 1.25; }
+    .me span { font-size: 12px; color: var(--muted); }
+
+    .body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--scroll) transparent;
+        scrollbar-gutter: stable;
+        padding: calc(var(--topbar) + var(--gap) + 24px) 0 28px;
+        padding-right: max(0px, calc(var(--gap) - var(--sb)));
+        background: var(--bg);
+        display: flex;
+        flex-direction: column;
+    }
+    /* content sits on the same two vertical lines as the floating topbar:
+       cards span rail → --gap, and their own padding lines text up with the
+       topbar's --pad (same rule as the mockup's .body) */
+    .body > .page {
+        width: 100%;
+    }
+    .body::-webkit-scrollbar { width: 10px; }
+    .body::-webkit-scrollbar-track { background: transparent; margin: 8px 0; }
+    .body::-webkit-scrollbar-thumb {
+        background: var(--scroll);
+        border-radius: 99px;
+        border: 3px solid var(--bg);
+        background-clip: content-box;
+    }
+    .body::-webkit-scrollbar-thumb:hover { background: var(--scroll-h); background-clip: content-box; }
+
+    /* ============================================================
+       Shared controls — same measurements as the mockup
+       ============================================================ */
+    .btn {
+        height: 42px;
+        padding: 0 20px;
+        border-radius: 10px;
+        font-family: inherit;
+        font-size: 13.5px;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border: 1px solid var(--rule);
+        background: var(--card);
+        color: var(--ink);
+        text-decoration: none;
+        white-space: nowrap;
+        transition: border-color .16s ease, background .16s ease, color .16s ease;
+    }
+    .btn:hover { border-color: var(--blue-line); }
+    .btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .btn.pri,
+    .btn-primary { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
+    .btn.pri:hover,
+    .btn-primary:hover { background: var(--blue-deep); border-color: var(--blue-deep); }
+    .btn-danger {
+        border-color: var(--danger-line);
+        background: var(--danger-bg);
+        color: var(--bad);
+    }
+    .btn-danger:hover { background: var(--danger-hover); border-color: var(--danger-hover); }
+    .btn-danger:disabled,
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-sm { height: 34px; padding: 0 13px; font-size: 12.5px; border-radius: 9px; }
+
+    .field {
+        /* 38px, the mockup's `.addform input` (master.html:337). At 40 the
+           record dialog's six boxes each ran 2px taller than the sheet they
+           were copied from, and a column of them read looser than the table
+           behind it. */
+        height: 38px;
+        width: 100%;
+        /* 9px and `0 10px`, both measured off the mockup's `.addform input`.
+           10px radius on 12px padding made the app's boxes read rounder and
+           roomier than the sheet they sit beside. */
+        border-radius: 9px;
+        border: 1px solid var(--rule);
+        background: var(--card);
+        padding: 0 10px;
+        font-size: 13px;
+        color: var(--ink);
+        outline: none;
+        transition: border-color .16s ease, box-shadow .16s ease;
+    }
+    /* Measured off the mockup's `.addform textarea` (master.html:342): 84px
+       tall, 9px of vertical padding — and `resize: none`.
+
+       The grip was left on by omission, and it could not do what it looked
+       like it did: the box is already the full column (718 of 718), so its
+       `resize: vertical` default only ever grew the height, which reads as a
+       control that is ignoring the drag. The mockup states the reason for
+       removing it outright (master.html:340) — "a textarea that shows a
+       resize grip and a browser-default look reads as an unstyled control
+       next to the boxes above it". Kept, it framed the field as something
+       other than an input; gone, it matches the six boxes above it. */
+    .field-area {
+        height: 84px;
+        padding: 9px 10px;
+        resize: none;
+        max-width: 100%;
+    }
+    .field::placeholder { color: var(--faint); }
+    .field:focus { border-color: var(--blue-line); box-shadow: 0 0 0 3px var(--blue-tint); }
+    .field:disabled { cursor: not-allowed; background: var(--surface); color: var(--faint); }
+    /* The autofill switch writes into these three boxes, and a value that
+       appears with no other trace reads as a glitch (mockup/master.html:122).
+       The wash says "this was copied" every time the switch runs. */
+    .f.autofilled .field { animation: fadein .25s ease-out; }
+    @keyframes fadein { from { background: var(--blue-tint2); } to { background: #fff; } }
+
+    /* ---- the app's own dropdown, ported from the mockup ----------------
+       A native <select> popup is drawn by the browser: it ignores the app's
+       colours, radius and type scale, and looks different on each OS. The
+       closed box was already styled, the open list was not — so the mockup
+       replaces the list, not the select. `resources/js/select.js` builds the
+       controls; these are their measurements.
+
+       The select itself stays in the form (value, name, required) but must
+       remain FOCUSABLE: a `display:none` required control makes Chrome refuse
+       the submit with "invalid form control is not focusable", and the reader
+       gets no message at all. */
+    .native-choice { position: relative; display: block; }
+    .native-choice > select {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: 0;
+        padding: 0;
+        opacity: 0;
+        pointer-events: none;
+        clip: rect(0 0 0 0);
+        clip-path: inset(50%);
+        border: 0;
+    }
+    .field-control {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        /* 38px / 9px / `0 10px`, the mockup's `.addform input` that a
+           `.native-choice` replaces (master.html:337). The two controls share a
+           grid, so a 40px dropdown beside a 38px text box read as a row that
+           had slipped. */
+        height: 38px;
+        padding: 0 10px;
+        border: 1px solid var(--rule);
+        border-radius: 9px;
+        background: var(--card);
+        color: var(--ink);
+        font-family: inherit;
+        font-size: 13px;
+        text-align: left;
+        cursor: pointer;
+    }
+    .field-control:hover { border-color: var(--blue-line); }
+    .field-control:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+    /* a locked choice is not a control any more: it must not invite a click */
+    .field-control:disabled { cursor: not-allowed; background: var(--surface); color: var(--faint); }
+    .field-control:disabled:hover { border-color: var(--rule); }
+    .field-control .choice-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .field-control svg {
+        width: 14px;
+        height: 14px;
+        flex: 0 0 14px;
+        stroke: var(--muted);
+        fill: none;
+        stroke-width: 2;
+    }
+    .field-control:disabled svg { opacity: .4; }
+
+    /* The open list. `position:fixed` and reparented to <body> in JS, because
+       inside its card it was clipped by the first ancestor with
+       `overflow:hidden` — the table's scroll box, the dialog body — and a
+       half-visible dropdown cannot be used. */
+    .choice-menu {
+        display: none;
+        flex-direction: column;
+        position: fixed;
+        z-index: 80;
+        padding: 5px;
+        border: 1px solid var(--rule);
+        border-radius: 10px;
+        background: var(--card);
+        box-shadow: 0 18px 38px rgba(6, 18, 32, .3);
+        max-height: 352px;
+        overflow: hidden;
+    }
+    .choice-menu.open { display: flex; }
+    /* the scroll belongs to the OPTIONS, not the menu: a search box inside a
+       scrolling box travels with the content and leaves a strip of options
+       above itself */
+    .choice-menu .opts { flex: 1; min-height: 0; overflow: auto; margin: 0 -5px; padding: 0 5px; }
+    .choice-menu .opts::-webkit-scrollbar { width: 8px; }
+    .choice-menu .opts::-webkit-scrollbar-track { background: transparent; }
+    .choice-menu .opts::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 8px; }
+    .choice-menu .opts { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+    .choice-menu .opts button {
+        display: block;
+        width: 100%;
+        min-height: 34px;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 7px;
+        background: none;
+        color: var(--muted);
+        font-family: inherit;
+        font-size: 12.5px;
+        line-height: 1.35;
+        text-align: left;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+    /* `display:block` above is (0,2,1) and beats the UA's `[hidden]` (0,1,0),
+       so a row the <select> has hidden stayed on screen: the painted Plant menu
+       listed all six plants under a customer that owns one. State the masked
+       case explicitly, the same way `.sysed-grid .f.hidden` does. */
+    .choice-menu .opts button[hidden] { display: none; }
+    .choice-menu .opts button:hover,
+    .choice-menu .opts button.on { background: var(--blue-tint2); color: var(--blue-deep); }
+    .choice-menu .opts button.on { font-weight: 600; }
+    /* the prompt row already reads on the closed control; inside the menu it is
+       a divider, not a pick */
+    .choice-menu .opts button.opt-prompt {
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        color: var(--faint);
+        cursor: default;
+        pointer-events: none;
+        min-height: 26px;
+        padding: 6px 10px 4px;
+    }
+    .choice-menu .opts button.opt-prompt:hover { background: none; color: var(--faint); }
+    .choice-search {
+        flex: none;
+        display: block;
+        width: 100%;
+        height: 34px;
+        margin: 0 0 5px;
+        padding: 0 10px;
+        border: 1px solid var(--rule);
+        border-radius: 8px;
+        background: var(--card);
+        color: var(--ink);
+        font-family: inherit;
+        font-size: 12.5px;
+    }
+    .choice-search:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-tint); }
+    /* The mockup's caption under a control — master.html:680
+       `.sysed-grid label{font-size:11px;font-weight:600;letter-spacing:.05em;
+        text-transform:uppercase;color:var(--faint)}`.
+       Was 12px sentence-case in `--muted`, which sat at almost the size of the
+       value it captioned (13px) and made every form read as a wall of text.
+       Uppercase at 11px `--faint` is a caption: the value leads, the label
+       steps back. */
+    /* Inside the five-tab system editor the gap between a caption and its
+       control is the CONTAINER's, not the label's margin — the mockup's
+       `.sysed-grid .f{display:flex;flex-direction:column;gap:5px}` (master.html
+       :679). With both a 6px margin and a grid gap the field measured 62px
+       against the mockup's 57, every row five pixels too tall. */
+    .sysed-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .sysed-field > .field-label {
+        margin-bottom: 0;
+        /* `normal`, not the page's 1.5: 11px at 1.5 is a 16.5px line box, and
+           with it every field in this panel measured 4px taller than the
+           mockup's 57. The mockup inherits `normal` and its caption is 13px. */
+        line-height: normal;
+    }
+
+    .field-label {
+        margin-bottom: 6px; display: block;
+        font-size: 11px; font-weight: 600; letter-spacing: .05em;
+        text-transform: uppercase; color: var(--faint);
+    }
+
+    .card {
+        border: 1px solid var(--rule);
+        border-radius: 16px;
+        background: var(--card);
+        padding: 20px 22px;
+    }
+
+    /* The stepper arrows Chrome paints inside a number input are a browser
+       control, not part of the design, and they eat 18px of a 38px field.
+       `appearance:textfield` drops them; the two pseudo-elements are what
+       Blink and WebKit actually draw. The input stays `type=number`, so
+       `step="any"`, the mobile numeric keypad and validation are unchanged. */
+    .field[type="number"],
+    input[type="number"] {
+        -moz-appearance: textfield;
+        appearance: textfield;
+    }
+    .field[type="number"]::-webkit-outer-spin-button,
+    .field[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        appearance: none;
+        margin: 0;
+    }
+
+    .badge {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 20px;
+        padding: 2px 8px;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    /* ---- the editor's field labels, from master.html:680 ----
+       `.sysed-grid label{font-size:11px;font-weight:600;letter-spacing:.05em;
+        text-transform:uppercase;color:var(--faint)}`
+       The app let these inherit the page's 16px/400 body label, which is why
+       the panel read as a different product: the mockup's labels are quiet
+       UPPERCASE captions so the VALUES carry the page and the captions step
+       back. A 16px sentence-weight label competes with its own input. */
+    .sysed-grid label, .sysed-ctx label {
+        font-size: 11px; font-weight: 600; letter-spacing: .05em;
+        text-transform: uppercase; color: var(--faint);
+    }
+    /* NOT `.sysed label`: that also selects `.sysed-flag`, which is itself a
+       `<label>`, and `0,1,1` beats the `0,1,0` of `.sysed-flag` below — so the
+       two flag captions ("Make-up / boiler feed…") rendered at the 11px
+       CAPTION size instead of the mockup's 13px row size. The mockup never has
+       a rule that broad; it names `.sysed-ctx label` and `.sysed-grid label`. */
+    /* the required star stays decorative and keeps its own colour */
+    .sysed-grid label .req, .sysed-ctx label .req { color: var(--bad); }
+    /* the switch's own caption is CONTENT, not a field caption — it reads at
+       the row's size and takes the body ink, exactly like .sysed-flag's span */
+    .sysed-flag, .sysed-check { font-size: 13px; color: var(--ink); }
+    /* `hidden` has to beat `display:flex`. The tab buttons carry Tailwind's
+       `inline-flex`/`flex`, and a class rule always wins over the UA's
+       `[hidden]{display:none}` — so a tab set to `hidden` stayed on screen and
+       stayed clickable, which is the opposite of what a make-up system asks for.
+       A rule of our own settles it: when the step-out flag is set, the tab is
+       gone. */
+    .sysed-tabs button[hidden], [data-se][hidden] { display: none !important; }
+
+    .sysed-flag label, .sysed-check label { font-size: 13px; font-weight: 400;
+        letter-spacing: normal; text-transform: none; color: var(--ink); }
+
+    /* ---- the unit inside the field, copied from master.html:634 ----
+       `.unit-input{position:relative;display:block}`
+       `.unit-input .unit-chip{position:absolute;top:50%;right:10px;
+         transform:translateY(-50%);pointer-events:none;color:var(--faint);
+         font-size:11.5px;font-weight:600}`
+       `.unit-input input{padding-right:56px}`
+       The unit is part of the VALUE, not of the field's name: "Dosage" labels
+       the box and `mg/L` rides inside it, so the eye reads a number with a unit
+       rather than a caption that happens to contain two words. `pointer-events`
+       keeps the chip out of the way of a click into the box. */
+    .unit-input { position: relative; display: block; }
+    .unit-input .unit-chip { position: absolute; top: 50%; right: 10px;
+        transform: translateY(-50%); pointer-events: none;
+        color: var(--faint); font-size: 11.5px; font-weight: 600; }
+    .unit-input input, .unit-input .field { padding-right: 56px; }
+    /* a derived field is computed, not blank: the chip dims with its value */
+    .is-derived .unit-chip { opacity: .7; }
+
+    /* ---- the switch, copied VERBATIM from mockup/master.html:666 ----
+       The app drew every on/off as a native 16x16 accent-color checkbox. The
+       mockup does not have a checkbox anywhere the reader can see: a real
+       <input> sits on top at 36x20 with opacity 0 (so labels, change events and
+       disabled keep working) and `.sw` is the pill painted under it. At 16px a
+       "Make-up" flag read as a stray tick next to its word; at 36x20 the state
+       is a shape, which is what a switch is for. */
+    /* `inline-block`, because `.sw` is only ever a sized pill: inside a flex
+       row it is a flex item and took its 36×20, but in the record form's
+       autofill row it sat in a plain `<span>` where an inline box ignores
+       `width` and the switch collapsed to 0×0. */
+    .sw { position: relative; flex: none; display: inline-block;
+        width: 36px; height: 20px;
+        border-radius: 999px; background: var(--sw-off); transition: background .15s; }
+    .sw::after { content: ''; position: absolute; top: 2px; left: 2px;
+        width: 16px; height: 16px; border-radius: 50%; background: #fff;
+        box-shadow: 0 1px 2px rgba(16,24,40,.25); transition: transform .15s; }
+    input:checked + .sw { background: var(--blue); }
+    input:checked + .sw::after { transform: translateX(16px); }
+    input:focus-visible + .sw { outline: 2px solid var(--blue); outline-offset: 2px; }
+    input:disabled + .sw { opacity: .5; }
+    /* the real input is out of flow but still the control — master.html:664 */
+    .sysed-check, .sysed-flag { position: relative; display: inline-flex;
+        align-items: center; gap: 9px; cursor: pointer; }
+    .sysed-check input, .sysed-flag input { position: absolute; top: 0; left: 0;
+        width: 36px; height: 20px; margin: 0; padding: 0; border: 0;
+        opacity: 0; flex: none; pointer-events: none; }
+    /* the tighter pair inside a water-parameter row — master.html:731 */
+    .sysed-param .sw { width: 32px; height: 18px; }
+    .sysed-param .sw::after { width: 14px; height: 14px; top: 2px; left: 2px; }
+    .sysed-param input:checked + .sw::after { transform: translateX(14px); }
+
+    /* ---- table pills and cells, copied VERBATIM from mockup/_ui.css ----
+       `.badge` above is the form/dialog chip (11px on 2px 8px). The TABLE's
+       pill is a different thing and the mockup keeps them apart: `.tag` is
+       11.5px on 4px 8px with a 20px radius, so it stands taller in a row.
+       Using `.badge` in the four master tables is why every pill sat 1-2px
+       short of the mockup while the cell padding matched exactly — the
+       difference was never the table, it was the pill inside it. */
+    .tag {
+        font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: 20px;
+        display: inline-block; white-space: nowrap;
+    }
+    /* a tag beside a NAME rather than under another tag — _ui.css:415 */
+    .chemtbl .nm .tag, .plants-tbl .nm .tag {
+        margin-left: 9px; font-size: 10.5px; padding: 2.5px 8px; vertical-align: 2px;
+    }
+    /* two flags on one system land on separate lines — _ui.css:421 */
+    .tag + .tag { margin-top: 4px; }
+    .tag.wait { background: var(--tag-warn); color: var(--warn); }
+    .tag.done { background: var(--tag-ok); color: var(--ok); }
+    .tag.sect { background: var(--blue-tint); color: var(--blue-deep); }
+    .tag.new { background: var(--blue-tint); color: var(--blue-deep);
+        box-shadow: inset 0 0 0 1px var(--blue-line); }
+    /* Make-up is a plain label, not a badge — it says what the stream IS */
+    .tag.mu { background: transparent; color: var(--muted);
+        box-shadow: inset 0 0 0 1px var(--rule); }
+    /* "no flag is set" is a state, not a missing value — dashed, not filled */
+    .tag.none { background: transparent; color: var(--faint); font-weight: 500;
+        border: 1px dashed var(--rule); padding: 3px 9px; }
+    .tag.coc { display: inline-flex; align-items: center; gap: 4px;
+        background: var(--tag-warn); color: var(--warn); }
+    .tag.coc svg { width: 10px; height: 10px; stroke: currentColor; fill: none;
+        stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 10px; }
+    .tag.bad { background: var(--tag-bad); color: var(--bad); }
+    .flagcol { display: flex; flex-direction: column; align-items: flex-start; }
+    /* the customers table's "no section" mark — _ui.css:86 */
+    .mtbl .hint { display: inline-block; font-size: 11.5px; font-weight: 600;
+        padding: 4px 10px; border-radius: 20px; background: var(--tag-bad);
+        color: var(--bad); white-space: nowrap; }
+    /* the Chemicals table's status pill — master.html:157.  A THIRD pill size,
+       and the mockup really does have three: `.badge` 11px/2px 8px for forms,
+       `.tag` 11.5px/4px 10px for flag columns, `.st` 11px/1.5px 8px for these
+       two word columns.  Collapsing them into one is what made the Chemicals
+       rows read wider than its own mockup. */
+    .chemtbl .st { display: inline-block; font-size: 11px; font-weight: 600;
+        padding: 1.5px 8px; border-radius: 999px; white-space: nowrap;
+        vertical-align: 1px; }
+    .chemtbl .st.bad { background: var(--tag-bad); color: var(--bad); }
+    .chemtbl .st.warn { background: var(--tag-warn); color: var(--warn); }
+    .chemtbl .st.ok { background: var(--tag-ok); color: var(--ok); }
+    .chemtbl .st.info { background: var(--blue-tint); color: var(--blue); }
+    /* the cell-level text roles the row renderers below use — _ui.css:132-135 */
+    .mtbl .mut { color: var(--muted); }
+    .mtbl .nm { font-weight: 600; color: var(--ink); }
+    .mtbl .sub2 { font-size: 12px; color: var(--faint); margin-top: 2px; }
+    .mtbl .num { font-variant-numeric: tabular-nums; }
+
+    /* Row actions: square, icon-only, and quiet — the mockup's `.rowbtn`. Every
+       icon button names itself in `title`/`aria-label`, so the same 30px box
+       serves Edit, View and Delete, and four of them fit the Actions column
+       where four labelled buttons did not. `Plants`/`Systems` keep the text
+       form because their words are the action. */
+    .rowbtn {
+        height: 30px;
+        min-width: 30px;
+        padding: 0;
+        display: inline-grid;
+        place-items: center;
+        border: 1px solid var(--rule);
+        border-radius: 8px;
+        background: var(--card);
+        color: var(--muted);
+        font-size: 12.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        text-decoration: none;
+    }
+    /* `flex:none` so four buttons never shrink or wrap inside the 148px
+       action column. The mockup's `.rowact` lets its buttons overflow the
+       declared width and keeps every label whole; a shrinkable flex child
+       instead squeezed "Systems" until only "Syst" fit. */
+    .rowbtn { flex: none; }
+    .rowbtn.txt { padding: 0 8px; }
+    .rowbtn svg { width: 16px; height: 16px; display: block; }
+    .rowbtn:hover { border-color: var(--blue-line); color: var(--blue-deep); }
+    .rowbtn[data-act="delete"] { color: var(--bad); border-color: var(--bad); }
+    .rowbtn[data-act="delete"]:hover { background: var(--bad); border-color: var(--bad); color: var(--on-blue); }
+
+    /* The master tables fill their card and keep every row on one line — the
+       mockup's `.tbl{width:100%;table-layout:fixed}`. Auto layout sized the
+       table to its widest cell, which left two thirds of the card empty on
+       every tab and made the columns jump between tabs. Fixed layout takes the
+       widths declared in `<thead>` as the plan and never lets a long value
+       widen a column: values that do not fit are ellipsised, the full text is
+       one click away in View. The first cell is the row's name and wraps
+       instead, and the last holds buttons, so neither is clipped. */
+    /* The master tables span their card — the mockup's `.tbl{width:100%}`.
+       Auto layout sized the table to its widest cell alone, so it stopped
+       halfway across the card and left the right side blank. Automatic layout
+       plus `width:100%` makes the browser spread the columns over the whole
+       width, weighting each by what its cells contain, and it re-does that at
+       every window size without a plan to maintain. Cell text WRAPS instead of
+       ellipsising: a cut address reads as a broken record, and numbers keep
+       one line so a column of figures can still be read down. */
+    /* The footing under a read-only panel — the one sentence saying where the
+       figures above come from. Set as a footnote, not body copy: a rule above
+       separates it from the rows and a small caps-ish label leads. A plain <p>
+       here reads as another row of the table. */
+    .dlgnote {
+        margin: 16px 0 0;
+        padding-top: 13px;
+        border-top: 1px solid var(--rule);
+        font-size: 12.5px;
+        color: var(--muted);
+        line-height: 1.55;
+    }
+    .dlgnote::before {
+        content: 'Note';
+        display: block;
+        margin-bottom: 3px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .09em;
+        text-transform: uppercase;
+        color: var(--faint);
+    }
+
+    /* ---- the two child lists ------------------------------------------------
+       A customer's plants, and a plant's systems, each opened from a row's own
+       button (master.html:478-517). Both are a list of CARDS, not table rows: a
+       plant carries four facts and the reader compares them across rows, so the
+       address is the loud second line and the system count sits in a footer
+       rather than running on as one grey sentence. */
+    .syslist, .plantlist {
+        margin: 0; padding: 0; list-style: none;
+        display: flex; flex-direction: column; gap: 8px;
+    }
+    .sysrow {
+        width: 100%; display: flex; align-items: center; gap: 10px;
+        text-align: left; padding: 11px 14px;
+        border: 1px solid var(--rule); border-radius: 11px;
+        background: var(--card); font: inherit; color: var(--ink); cursor: pointer;
+    }
+    .sysrow:hover { border-color: var(--blue-line); background: var(--blue-tint); }
+    .sysrow-name { font-size: 13px; font-weight: 600; min-width: 0; }
+    /* a bare outline with faint text read as an empty input sitting on the row,
+       so the program tag takes a fill — the same quiet pill the plant meta
+       chips wear */
+    .sysrow-type {
+        flex: none; font-size: 11px; font-weight: 600; letter-spacing: .06em;
+        color: var(--muted); padding: 3px 8px; border-radius: 999px;
+        background: var(--rowline);
+    }
+    .sysrow-tags { flex: none; display: flex; align-items: center; gap: 6px; }
+    .sysrow-go {
+        margin-left: auto; flex: none; font-size: 12px; font-weight: 600;
+        color: var(--blue-deep); background: var(--card);
+        border: 1px solid var(--blue-line); border-radius: 7px;
+        padding: 4px 10px; white-space: nowrap;
+    }
+    .sysrow:hover .sysrow-go { background: var(--blue-deep); border-color: var(--blue-deep); color: #fff; }
+
+    .plantlist { gap: 10px; }
+    .plantrow {
+        width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px 14px;
+        text-align: left; padding: 14px 16px;
+        border: 1px solid var(--rule); border-radius: 12px;
+        background: var(--card); font: inherit; color: var(--ink); cursor: pointer;
+    }
+    .plantrow:hover { border-color: var(--blue-line); background: var(--blue-tint); }
+    .plantrow-name { font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+    .plantrow-go {
+        flex: none; align-self: start; font-size: 12px; font-weight: 600;
+        color: var(--blue-deep); background: var(--card);
+        border: 1px solid var(--blue-line); border-radius: 7px;
+        padding: 4px 10px; white-space: nowrap;
+    }
+    .plantrow:hover .plantrow-go { background: var(--blue-deep); border-color: var(--blue-deep); color: #fff; }
+    .plantrow-addr { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+    .plantrow-foot {
+        grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center;
+        gap: 8px; margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--rule);
+    }
+    .plantrow-meta {
+        display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px;
+        color: var(--muted); padding: 3px 8px; border: 1px solid var(--rule);
+        border-radius: 999px; background: var(--card);
+    }
+    .plantrow-meta b { font-weight: 600; color: var(--ink); }
+
+    /* ---- a record's people ------------------------------------------------
+       The PIC list on the customer and plant dialogs (master.html:434-449). A
+       row is a card: an avatar, the name with its Primary pill, and the mail
+       underneath, so the section reads down as a list rather than a wall of
+       boxes. The inputs stay in the DOM from the start — that is what makes
+       them survive a save — and `.pic-edit` is the panel Edit opens. */
+    /* The mockup's own list wrapper (master.html:433): one column, 8px apart.
+       Without it the rows were a stack of divs with a hand-written `mb-2` and
+       the gap changed the moment a row was added from the popup. */
+    .pic-list {
+        list-style: none; margin: 0; padding: 0;
+        display: flex; flex-direction: column; gap: 8px;
+    }
+    .pic-row {
+        display: flex; align-items: center; gap: 12px;
+        border: 1px solid var(--rule); border-radius: 11px; padding: 10px 12px;
+    }
+    .pic-row:hover { border-color: var(--blue-line); }
+    .pic-av {
+        flex: none; width: 34px; height: 34px; border-radius: 50%;
+        display: grid; place-items: center;
+        background: var(--blue-tint); color: var(--blue-deep);
+        font-size: 14px; font-weight: 700;
+    }
+    .pic-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .pic-name {
+        font-size: 13.5px; font-weight: 600; color: var(--ink);
+        display: flex; align-items: center; gap: 8px;
+    }
+    .pic-tag {
+        font-size: 10px; font-weight: 700; letter-spacing: .05em;
+        text-transform: uppercase; color: var(--blue-deep);
+        background: var(--blue-tint); border-radius: 999px; padding: 2px 8px;
+    }
+    .pic-sub { font-size: 12px; color: var(--muted); }
+    .pic-mail {
+        font-size: 12px; color: var(--faint); overflow: hidden;
+        text-overflow: ellipsis; white-space: nowrap;
+    }
+    .pic-act { flex: none; display: flex; align-items: center; gap: 6px; }
+    /* the mockup's remove is the drawn cross on a 30px square, not the text
+       glyph "×" the app printed (master.html:533-537) */
+    .pic-remove svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+    /* the PIC popup sits ABOVE the record dialog (master.html:538-539) */
+    .mdlg.pickdlg { z-index: 80; }
+    .mdlg.pickdlg .mbox { max-width: 560px; }
+    /* The primary switch: the same track-and-knob the make-up flag uses, so a
+       boolean in this form looks like a boolean everywhere else
+       (master.html:529-532). The real checkbox sits over the pill at 36x20 with
+       opacity 0, exactly like the drawer's flags — `.sw` is already global. */
+    .pf-label {
+        font-size: 11px; font-weight: 600; letter-spacing: .05em;
+        text-transform: uppercase; color: var(--faint);
+    }
+    .pftoggle {
+        position: relative; display: inline-flex; align-items: center;
+        gap: 9px; cursor: pointer; margin-top: 5px;
+    }
+    .pftoggle input {
+        position: absolute; left: 0; top: 0; width: 36px; height: 20px;
+        opacity: 0; margin: 0; cursor: pointer; z-index: 1;
+    }
+    .pftoggle .pf-word { font-size: 13px; color: var(--muted); }
+    /* the popup's field grid: the record dialog's `.field-label` above a `.field`
+       box, two to a row, name and the switch full width */
+    .pic-form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+    .pic-form .full { grid-column: 1 / -1; }
+    .pic-form .f { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .pic-form .pic-primary .pf-label { display: block; }
+    /* the popup's footer message — the mockup prints the required-field list
+       here rather than in an alert (master.html:2315) */
+    .mdlg .mfoot .msg {
+        margin-right: auto; font-size: 12.5px; font-weight: 600; color: var(--bad);
+    }
+    /* ---- the file picker, copied from mockup/master.html:548-558 -----------
+       A banner is CHOSEN, not typed. The real <input type=file> is taken out of
+       flow at 1x1 so the mockup's own box — a quiet "Choose image" button and
+       the name of what was chosen — can stand in it. Left as a native control
+       it printed "Choose File / No file chosen" in the browser's own voice,
+       which read as a text box the reader was meant to fill. */
+    .filpick {
+        display: flex; align-items: center; gap: 10px; height: 38px;
+        border: 1px solid var(--rule); border-radius: 9px; padding: 0 8px;
+        background: var(--card); cursor: pointer;
+        font-size: 12.5px; letter-spacing: 0; text-transform: none;
+    }
+    .filpick input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .filbtn {
+        flex: none; height: 26px; display: inline-flex; align-items: center;
+        padding: 0 11px; border: 1px solid var(--rule); border-radius: 7px;
+        font-size: 12px; font-weight: 600; color: var(--blue-deep);
+        background: var(--surface);
+    }
+    .filname {
+        font-size: 12.5px; color: var(--faint);
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .filpick:hover .filbtn { border-color: var(--blue-line); background: var(--blue-tint); }
+    /* an empty list says what goes here, in the same rounded box a row would
+       take, so the section keeps its shape before the first contact arrives */
+    .pic-empty {
+        margin: 0; padding: 20px; border: 1px dashed var(--rule); border-radius: 11px;
+        text-align: center; font-size: 12.5px; color: var(--faint);
+    }
+    .stm-empty { margin: 0; font-size: 12.5px; color: var(--muted); }
+
+    /* ---- the section's roster ----------------------------------------------
+       Sales Team is a ticked list of the people the chosen section already
+       carries, not a row builder (master.html:400-428). The count and the one
+       Select all / Clear all button share the header, and the list scrolls
+       inside a fixed box so thirty people do not stretch the dialog. */
+    .stm { display: flex; flex-direction: column; gap: 8px; }
+    .stm-box {
+        border: 1px solid var(--rule); border-radius: 10px;
+        background: var(--card); overflow: hidden;
+    }
+    .stm-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        height: 34px; padding: 0 6px 0 11px; border-bottom: 1px solid var(--rule);
+        background: var(--blue-tint);
+    }
+    .stm-count {
+        font-size: 11px; font-weight: 600; letter-spacing: .05em;
+        text-transform: uppercase; color: var(--faint);
+    }
+    .stm-all {
+        flex: none; height: 24px; padding: 0 9px; border: 1px solid var(--blue-line);
+        border-radius: 7px; background: var(--card); color: var(--blue-deep);
+        font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    .stm-all:hover { background: var(--blue-tint2); }
+    .stm-list {
+        margin: 0; padding: 0; list-style: none; max-height: 192px;
+        overflow-y: auto; scrollbar-gutter: stable;
+    }
+    /* the separator is drawn INSIDE the row: a border is 1px of layout, so six
+       rows measured 197px against a 192px box and the last one sat clipped */
+    .stm-list li + li { box-shadow: inset 0 1px 0 var(--rule); }
+    .stm-row {
+        display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 11px;
+        cursor: pointer; text-transform: none; letter-spacing: normal;
+        font-size: 13px; font-weight: 400;
+    }
+    .stm-row:hover { background: var(--blue-tint2); }
+    .stm-row:has(input:checked) { background: var(--blue-tint); }
+    .stm-row input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--blue); cursor: pointer; }
+    .stm-who {
+        flex: 1; min-width: 0; display: flex; align-items: baseline;
+        justify-content: space-between; gap: 14px; font-size: 13px; color: var(--ink);
+    }
+    .stm-who b { font-weight: 600; }
+    .stm-mail {
+        min-width: 0; font-size: 12px; color: var(--muted);
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    /* the section's own "+ Add …" button — the same quiet control the field
+       groups use (master.html:385) */
+    .cf-add {
+        height: 28px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 8px;
+        background: var(--card); color: var(--blue-deep); font: inherit;
+        font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .cf-add:hover { border-color: var(--blue-line); background: var(--blue-tint); }
+
+    /* the additional-field (and sales roster) row: name / value / remove */
+    .custom-row { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 12px; align-items: end; }
+    .custom-row .remove-field {
+        height: 38px; width: 38px; border: 1px solid var(--rule); border-radius: 9px;
+        background: none; color: var(--faint); font-size: 18px; cursor: pointer;
+    }
+    .custom-row .remove-field:hover { border-color: var(--bad); color: var(--bad); }
+    .pic-remove {
+        height: 30px; width: 30px; border: 1px solid var(--rule); border-radius: 8px;
+        background: none; color: var(--faint); font-size: 16px; line-height: 1; cursor: pointer;
+    }
+    .pic-remove:hover { border-color: var(--bad); color: var(--bad); background: var(--tag-bad); }
+
+    /* The plants table is read, not compared down a column of hundreds, so it
+       gets a quiet header and a little more room between rows. Fixed column
+       widths, not percentages: the box shrinks to its own content, and a
+       percentage of a width the content decides is circular — every column
+       came out narrower than its own words. */
+    .plants-tbl { table-layout: fixed; }
+    /* the last row's rule would sit under the .dlgnote's own top rule — two
+       lines 16px apart read as a double border */
+    .plants-tbl tbody tr:last-child td { border-bottom: 0; }
+    .plants-tbl th:nth-child(1) { width: 196px; }
+    .plants-tbl th:nth-child(2), .plants-tbl th:nth-child(3) { width: 92px; }
+    .plants-tbl th:nth-child(4) { width: 68px; }
+    .plants-tbl th:nth-child(5) { width: 104px; }
+    .plants-tbl th:nth-child(6) { width: 150px; }
+
+    /* ---- the system editor's fields -------------------------------------
+       The mockup's `.sysed-*` block (master.html:575-730): every control in
+       the five-tab panel is 38px on a 9px radius, not the site-wide 40px
+       `.field`. Two pixels sounds like nothing, but the Operating grid is two
+       columns of 20-odd fields, so 40 vs 38 walked the whole panel out of step
+       with its own 14px row gap and made the dialog look like a taller
+       document than the mockup's. Labels are 11px uppercase `--faint`. */
+    .sysed-grid input:not([type="checkbox"]):not([type="radio"]),
+    .sysed-grid select,
+    .sysed-grid .field,
+    .sysed .field,
+    .sysed-field .native-choice > .field-control {
+        height: 38px;
+        border-radius: 9px;
+    }
+    /* The painted control is a BUTTON, so the `input, select` rule above never
+       reached it and it kept its page-level 40px box with 12px side padding —
+       2px taller than the field beside it, so a row of mixed controls stepped.
+       Copied from the mockup's own override (master.html:350). */
+    .sysed-field .native-choice > .field-control {
+        padding: 0 10px;
+        font-size: 13px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    /* A note under a field explains why it cannot be filled. Copied VERBATIM
+       from the mockup (master.html:652), but keyed on `.fnote` alone rather
+       than `.sysed-grid .fnote`: the app's drawer lays its fields out with the
+       `.grid` utility class, not the mockup's `.sysed-grid`, so a descendant
+       rule never matched and the note fell back to the browser/reflow default
+       (16px, body colour) — louder than the field it describes.
+       `text-transform:none` matters because this note can sit inside a grid
+       whose `label` rule is uppercase, and an uppercased sentence shouts. */
+    .fnote {
+        font-size: 11.5px;
+        color: var(--muted);
+        line-height: 1.45;
+        text-transform: none;
+        letter-spacing: normal;
+        font-weight: 400;
+        margin: 0;
+    }
+    /* The live form marks a field it will not save without. The star is
+       decorative (aria-hidden) because the field itself carries
+       required/aria-required — a screen reader must not read "asterisk" where
+       it can read "required". Mockup master.html:684. */
+    .rq {
+        color: var(--bad);
+        margin-left: 2px;
+    }
+    .sysed-grid label,
+    .sysed > section > label {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: .05em;
+        text-transform: uppercase;
+        color: var(--faint);
+    }
+
+    /* The locked panel — the mockup's `.mdlg .mbox.viewing`. A `disabled`
+       attribute alone drops the browser's own greying on some controls and
+       leaves a checkbox looking pressable, so the colour is stated outright:
+       the value keeps its position and size, only its strength falls, which is
+       what "you can read this, not change it" should look like. */
+    form.viewing input,
+    form.viewing select,
+    form.viewing textarea,
+    form.viewing .field-control {
+        color: var(--muted);
+        cursor: default;
+    }
+    form.viewing input:disabled,
+    form.viewing select:disabled {
+        background: var(--surface);
+        -webkit-text-fill-color: var(--muted);
+        opacity: 1;
+    }
+    form.viewing .btn-primary { display: none; }
+
+    /* The master toolbar, measured off the mockup so the Add button reads as
+       the biggest control rather than the smallest. The generic .field is 40px
+       (a form control) and .btn-sm is 34px, which put the search box 6px TALLER
+       than the primary button next to it — the reverse of the mockup, where
+       Add is 38px over a 36px search and a 34px filter. Heights live here, one
+       place, because three separate utilities drifting apart is how this got
+       wrong. */
+    .mtools-q { height: 36px; min-width: 230px; font-size: 13px; }
+    .mtools-f { height: 34px; width: 150px; font-size: 12.5px; border-radius: 9px; }
+    a.mtools-f { width: auto; padding: 0 12px; }
+    .mtools-add { height: 38px; padding: 0 15px; font-size: 13px; }
+
+    /* The bar THE TOOLBAR SITS ON, copied from master.html:10. It is not a
+       card: `.bar` is a bare flex row with no border, no background and no
+       padding, so it measures 44px — the height of its tallest child. The app
+       had it inside `.card` (20px padding above and below), which made the
+       row 86px and pushed the table card 60px down the page: everything
+       below read as a different screen.
+       `margin-bottom:18px` is likewise the mockup's, and the 18 is what
+       separates the bar from the card under it. */
+    .mbar { display: block; margin-bottom: 18px; }
+
+    /* `space-y-5` is 20px; the mockup's bar→card gap is 18px, and `.bar`
+       carries it as its own `margin-bottom` so nothing else has to agree.
+       The stack therefore adds no gap of its own. */
+    .mstack { display: flex; flex-direction: column; gap: 0; }
+
+    /* A panel swap is asynchronous, so there is a window where the old table
+       is still on screen. Dimming it says "a new list is coming" without the
+       layout moving a pixel — the alternative is a spinner that pushes the
+       card down, or nothing at all, which reads as a click that did nothing.
+       The duration is short on purpose: past ~200ms a filter that answers in
+       full-page reloads feels slower than it is. */
+    .mstack[data-busy] { opacity: .55; transition: opacity .12s ease-out; }
+
+    /* The tab strip — master.html:11. `gap:4px` inside a 4px pad on a
+       `--surface` well; the active tab lifts onto `--card` with a soft
+       shadow. 34px tall, 13.5px type: the app had 13px, which is what made
+       "Water systems" sit a hair narrower than the mockup's. */
+    .mtabs {
+        position: relative;          /* the sliding pill is absolutely placed in it */
+        display: flex;
+        gap: 4px;
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: 11px;
+        padding: 4px;
+    }
+    /* The active tab's white plate used to be the link's own background, so a
+       switch could only snap. It is now one element that slides: panel.js sets
+       its left/width from the active link on load and on every swap, and these
+       two properties carry the motion. 180ms matches the hover/state range. */
+    .mtabs-pill {
+        position: absolute;
+        top: 4px;
+        height: 34px;
+        left: 0;
+        width: 0;
+        border-radius: 8px;
+        background: var(--card);
+        box-shadow: 0 1px 3px rgba(16, 35, 58, .09);
+        pointer-events: none;
+        transition: left .18s ease-out, width .18s ease-out;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .mtabs-pill { transition: none; }
+    }
+    .mtabs a {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 34px;
+        padding: 0 14px;
+        border-radius: 8px;
+        font-size: 13.5px;
+        font-weight: 500;
+        color: var(--muted);
+        text-decoration: none;
+        white-space: nowrap;
+    }
+    .mtabs a:hover { color: var(--blue-deep); }
+    .mtabs a[aria-current="page"] {
+        color: var(--ink);
+        font-weight: 600;
+    }
+    .mtabs a b { font-size: 11.5px; font-weight: 600; color: var(--faint); }
+    .mtabs a[aria-current="page"] b { color: var(--blue); }
+
+    /* The card header gap — the mockup puts the title 21px from the card's
+       top edge and the table 79px, i.e. `margin-bottom:4px` on the head plus
+       `margin-top:18px` on the table (`.hd` and `.tbl` in _ui.css). Tailwind's
+       `mb-3` alone put the table 4px high. */
+    .mcardhead { margin-bottom: 4px; }
+    .mcardhead h2 { font-size: 16px; font-weight: 600; }
+    .mcardhead p { margin: 3px 0 0; font-size: 12.5px; }
+    .mheadtbl { margin-top: 18px; }
+
+    /* The master table, measured off the mockup's `.chemtbl`/`.tbl`. The cells
+       were on Tailwind's `py-2.5 pr-1.5` (`10px 6px 10px 1px`) at 13px while the
+       mockup is `12px 14px` at 13.5px on a `--rowline` rule: the app's rows ran
+       tighter, the figures sat 8px left of where they should, and the row
+       dividers were the darker `--rule` shared with the pane's own borders.
+       Padding, type and both rules are set here so a single table cannot drift
+       from the others. */
+    .mtbl { width: 100%; }
+    .mtbl > thead th {
+        padding: 0 14px 11px;
+        font-size: 11.5px;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        color: var(--faint);
+        font-weight: 600;
+        border-bottom: 1px solid var(--rule);
+        vertical-align: bottom;
+    }
+    .mtbl > tbody td {
+        /* `12px 14px`, the mockup's `.tbl td` exactly. Measured against it at
+           the same viewport: Plants 55 vs 57, Systems 55 vs 55, Chemicals 63
+           vs 63 — a single padding value reproduces every table whose cells
+           hold one line. Customers is the one that ran 65 against 58, and the
+           cause was its first cell wrapping the company name onto two lines,
+           not the padding: the row is button-bound at 30px + 2*12 + leading,
+           which is what the mockup's 58 is. Fixed in `_row-customers` with
+           `truncate`, not by shortening every other table. */
+        padding: 12px 14px;
+        font-size: 13.5px;
+        /* `normal`, because the mockup's `.tbl td` inherits `line-height:
+           normal` (16px at 13.5px type) while this app sets `1.5` globally.
+           The difference is invisible on a one-line cell — the 30px buttons
+           set the row height either way — but it is what the Customers name
+           column showed: its two lines measured 20.25 + 18 = 38px instead of
+           16 + 14 = 30, and pushed that row from the mockup's 58 to 65. */
+        line-height: normal;
+        vertical-align: middle;
+        border-bottom: 1px solid var(--rowline);
+    }
+    /* Shares, not pixels, so each column keeps its proportion from the tablet
+       the layout was verified on up to a desktop card instead of one gap
+       swallowing every spare pixel. The shares are the mockup's measured
+       tablet widths (200/120/100/88/186/134 of 828). `table-layout:auto` plus
+       `min-width` is what the mockup uses: `fixed` would honour the shares but
+       could not let a long chemical name widen its own first column.
+
+       Scoped to `.chemtbl`, exactly as the mockup scopes it. Applied to every
+       master table (the first attempt) it gave Customers' nine columns and
+       Plants' six different ones a share meant for this one — "Treatment
+       program" wrapped onto two lines. */
+    .chemtbl { min-width: 828px; table-layout: auto; }
+    .chemtbl > thead th:nth-child(1) { width: 24%; }
+    .chemtbl > thead th:nth-child(2) { width: 13%; }
+    .chemtbl > thead th:nth-child(3) { width: 11%; }
+    .chemtbl > thead th:nth-child(4) { width: 15%; }
+    .chemtbl > thead th:nth-child(5) { width: 22%; }
+    .chemtbl > thead th:nth-child(6) { width: 15%; }
+    /* Chemicals reads LEFT: master.html:142 scopes `.chemtbl td.num` back to
+       `left`, because that table's figures sit beside a program word rather
+       than under each other. Plants and Systems are the two that align right. */
+
+    /* The three fixed tables take the mockup's own `<th style="width:…">`
+       pixels (master.html 1140 / 1165 / 1115) and its `table-layout:fixed`
+       (master.html:64). Fixed is the point: under `auto` the action column
+       grew to fit four buttons — 254px against the declared 160 — and stole
+       the width from Plant/Customer, because a declared width is only a
+       SUGGESTION to auto layout. Fixed treats it as the plan; the extra the
+       card has over the declared sum is distributed in proportion, which is
+       what the mockup shows at 1335px (Plant 267 of 202 declared).
+       `min-width:0` is the mockup's too (`table-layout:fixed;width:100%;
+       min-width:0`). Without it the table refused to shrink below the sum of
+       its declared columns: at this window that left it 974px inside a 928px
+       pane, so the row text wrapped to two lines (65px rows against the
+       mockup's 57) and the page grew a horizontal scrollbar. Fixed layout
+       shrinks the columns in proportion instead — which is what the mockup
+       does on the same width. */
+    .custtbl, .planttbl, .systtbl { table-layout: fixed; min-width: 0; width: 100%; }
+
+    /* `width` on every column, in percent of the table, and NO `width:100%`
+       fighting it. This is the difference between a working fixed table and
+       the clipped one this was:
+       `table-layout:fixed` computes each column from the FIRST row, and only
+       honours declared widths when they add up to the table's own width. The
+       generic `.mtbl { width:100% }` above gave the table a resolved width
+       while these `px` columns summed to 974 — narrower windows then kept the
+       974 and the table overflowed into a scroller, where the 160px action
+       column clipped its own last button to "Syst" and the 62px Systems
+       header broke onto two lines.
+       The mockup has the same numbers and no such defect because its widths
+       are `style="width:Npx"` on a `table-layout:fixed` table WITH
+       `width:100%; min-width:0` — the browser distributes the surplus in
+       proportion instead of overflowing (master.html:64). Percent shares do
+       the same thing without relying on that distribution: 202/190/170/190/
+       62/160 of 974 is 20.74% / 19.51% / 17.45% / 19.51% / 6.37% / 16.43%. */
+    .planttbl > thead th:nth-child(1) { width: 20.74%; }
+    .planttbl > thead th:nth-child(2) { width: 19.51%; }
+    .planttbl > thead th:nth-child(3) { width: 17.45%; }
+    .planttbl > thead th:nth-child(4) { width: 19.51%; }
+    .planttbl > thead th:nth-child(5) { width: 6.37%; }
+    .planttbl > thead th:nth-child(6) { width: 16.43%; }
+
+    /* Customers — 212/104/88/80/78/72/54/148 of 936 */
+    .custtbl > thead th:nth-child(1) { width: 22.65%; }
+    .custtbl > thead th:nth-child(2) { width: 11.11%; }
+    .custtbl > thead th:nth-child(3) { width: 9.40%; }
+    .custtbl > thead th:nth-child(4) { width: 8.55%; }
+    .custtbl > thead th:nth-child(5) { width: 8.33%; }
+    .custtbl > thead th:nth-child(6) { width: 7.69%; }
+    .custtbl > thead th:nth-child(7) { width: 5.77%; }
+    .custtbl > thead th:nth-child(8) { width: 15.81%; }
+
+    /* Water systems — 210/231/80/150/130/116 of 917 */
+    .systtbl > thead th:nth-child(1) { width: 22.90%; }
+    .systtbl > thead th:nth-child(2) { width: 25.19%; }
+    .systtbl > thead th:nth-child(3) { width: 8.72%; }
+    .systtbl > thead th:nth-child(4) { width: 16.36%; }
+    .systtbl > thead th:nth-child(5) { width: 14.18%; }
+    .systtbl > thead th:nth-child(6) { width: 12.65%; }
+
+
+
+
+
+
+    /* the last row's rule would double up with the card's own bottom edge */
+    .mtbl > tbody tr:last-child td { border-bottom: 0; }
+    /* the mockup paints the hover on the CELLS: a `tr` background is hidden by
+       every cell's own fill in a table with a collapsed border, so the row
+       appeared to highlight on some rows and not others */
+    .mtbl > tbody tr:hover td { background: var(--blue-tint2); }
+    /* WRAP is the base state — a cut address reads as a broken record, and
+       the older note here said so. The three fixed tables then override it to
+       one-line-with-ellipsis further up, exactly as the mockup does: its
+       `.tbl` base wraps, and `.tbl.custtbl td` switches to nowrap. The order
+       matters, so this rule must stay ABOVE the fixed-table block it is
+       overridden by, not after it. */
+    .mtbl thead th, .mtbl tbody td { white-space: normal; overflow-wrap: break-word; }
+    .mtbl tbody td.num, .mtbl tbody td.nowrap { white-space: nowrap; }
+    .mtbl th:last-child, .mtbl td:last-child { text-align: right; }
+
+    /* ONE LINE PER CELL, the tail ellipsised — master.html:76. This is what
+       actually made the app's rows 65px against the mockup's 57: without it
+       "PT Asahimas Subentra Chemical" and "Mr. Anom - Utility Manager" took
+       two lines each and the table grew a row of height it did not need.
+       The mockup's rule is explicit — "everything but the name truncates with
+       an ellipsis (the full value is in View), while the name is the row's
+       identifier and keeps its wrap". Applied to all three fixed tables, not
+       just Customers: Plants, Systems and Chemicals are built the same way and
+       the mockup's own `.tbl` base rule is the same `table-layout:fixed`.
+       The first cell keeps `white-space:normal` because a name is what the
+       reader scans and a cut name is worse than a two-line one.
+
+       TWO CELLS ARE EXEMPT, and both deliberately as the mockup leaves them:
+       · the HEADER row — its cells are labels, not data, and the mockup's
+         `th` computes `white-space:normal; overflow:visible` (measured). Its
+         "Systems" column is 62px while the word is wider, so the label
+         overhangs its own cell by a few pixels rather than reading "SY…".
+       · the ACTION cell — 160px holds four 30px buttons with 6px gaps, 142px
+         of content. `overflow:hidden` there cut the last button to "Syst";
+         the mockup's actions cell overflows and stays whole. */
+    .custtbl > tbody td:not(:last-child),
+    .planttbl > tbody td:not(:last-child),
+    .systtbl > tbody td:not(:last-child) {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .custtbl > tbody td:first-child,
+    .planttbl > tbody td:first-child,
+    .systtbl > tbody td:first-child {
+        white-space: normal;
+        overflow: visible;
+    }
+    .custtbl > tbody td:last-child,
+    .planttbl > tbody td:last-child,
+    .systtbl > tbody td:last-child {
+        white-space: nowrap;
+        overflow: visible;
+    }
+    /* A header label is a word, not a paragraph: the 62px Systems column
+       cannot hold "SYSTEMS" at 11.5px uppercase + .06em tracking, and the
+       global `overflow-wrap:break-word` from the `.mtbl` base rule then broke
+       it into "SYS / TEM / S" across three lines (63px tall). The mockup
+       computes `white-space:normal; overflow:visible` on its `th` and lets
+       the label overhang its own cell by a few pixels, which is legible;
+       three stacked letters are not. `nowrap` here is the same intent with a
+       hard guarantee, and the cell keeps `overflow:visible`. */
+    .custtbl > thead th, .planttbl > thead th, .systtbl > thead th {
+        white-space: nowrap;
+        overflow-wrap: normal;
+        overflow: visible;
+    }
+
+    /* The mockup's pager (`.pg`): a square 32px page button, the current one
+       filled blue. `min-width` rather than `width` so a two-digit page number
+       keeps its 32px square while "16" is not squeezed into it. */
+    .pgbtn {
+        height: 32px; min-width: 32px; padding: 0 6px;
+        display: inline-grid; place-items: center;
+        border: 1px solid var(--rule); border-radius: 8px;
+        background: var(--card); color: var(--muted);
+        font-size: 13px; font-variant-numeric: tabular-nums;
+        text-decoration: none;
+    }
+    .pgbtn:hover { border-color: var(--blue-line); color: var(--blue-deep); }
+    .pgbtn.on { background: var(--blue); border-color: var(--blue); color: var(--on-blue); font-weight: 600; }
+    .pgdots { min-width: 20px; text-align: center; color: var(--faint); }
+
+    /* Multi-select as CHIPS (the reference the user gave): an unselected chip is
+       a quiet outline with "+", a selected one is the accent fill with a check —
+       the plus and the tick swap, so the control reads as chosen rather than as
+       "a box that happens to be ticked". The real checkbox is inside the label
+       and visually hidden, so Space/Enter and screen readers still work. */
+    .chip {
+        display: inline-flex; align-items: center; gap: 6px;
+        height: 32px; padding: 0 12px 0 10px;
+        border: 1px solid var(--rule); border-radius: 999px;
+        background: var(--card); color: var(--ink);
+        font-size: 12.5px; font-weight: 600;
+        cursor: pointer; user-select: none;
+        transition: background .12s ease, border-color .12s ease, color .12s ease;
+    }
+    .chip:hover { border-color: var(--blue-line); background: var(--blue-tint2); }
+    .chip:has(input:focus-visible) { outline: 2px solid var(--blue-line); outline-offset: 2px; }
+    .chip:has(input:checked) { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
+    .chip-box { display: inline-grid; place-items: center; width: 11px; height: 11px; font-size: 12px; line-height: 1; }
+    .chip-tick { display: none; }
+    .chip:has(input:checked) .chip-plus { display: none; }
+    .chip:has(input:checked) .chip-tick { display: inline; }
+
+    /* the mockup's `.cdlg`: a form that removes something asks in the app's own
+       chrome. Native `confirm()` could not be styled and blocked the page. */
+    .cdlg {
+        position: fixed;
+        inset: 0;
+        z-index: 90;
+        display: none;
+        place-items: center;
+        padding: 24px;
+        background: rgba(16, 35, 58, .36);
+    }
+    .cdlg.on { display: grid; }
+    .cdlg .box {
+        width: 100%;
+        max-width: 420px;
+        padding: 22px 24px;
+        border-radius: 16px;
+        background: var(--card);
+        border: 1px solid var(--rule);
+        box-shadow: 0 18px 48px rgba(16, 35, 58, .22);
+    }
+    .cdlg .ico {
+        width: 38px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+        border-radius: 10px;
+        background: var(--tag-bad);
+        color: var(--bad);
+        margin-bottom: 14px;
+    }
+    .cdlg .ico svg {
+        width: 19px;
+        height: 19px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    .cdlg h4 { margin: 0 0 6px; font-size: 15.5px; font-weight: 600; color: var(--ink); }
+    .cdlg p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); }
+    .cdlg p b { color: var(--ink); font-weight: 600; }
+    .cdlg .row { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+    .cdlg .row .btn { height: 38px; padding: 0 16px; font-size: 13px; }
+    /* Cancel takes the focus, and the ring must be the app's, not the
+       browser's default outline — the default read as a separate colour */
+    .cdlg .row .btn:focus-visible {
+        outline: 2px solid var(--blue-line);
+        outline-offset: 2px;
+    }
+    /* the confirming press destroys something, so it is solid red — and it is
+       not the button the eye lands on first; Cancel takes the focus */
+    .cdlg .btn.danger {
+        background: var(--bad);
+        border-color: var(--bad);
+        color: var(--on-blue);
+    }
+    .cdlg .btn.danger:hover {
+        background: var(--bad);
+        border-color: var(--bad);
+        filter: brightness(.92);
+    }
+
+    /* the system drawer's tab row: an underline, not a pill — five labels in a
+       row is the mockup's shape, and pills that wide read as buttons competing
+       with the footer's Save */
+    /* the set buttons on the Chemical information tab: the active set is filled,
+       the rest are quiet — a tab row inside a tab row would read as a second
+       level of navigation, which these are not */
+    .chem-set {
+        height: 30px;
+        padding: 0 12px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--rule);
+        border-radius: 9px;
+        background: var(--card);
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--muted);
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background .16s ease, color .16s ease, border-color .16s ease;
+    }
+    .chem-set:hover { border-color: var(--blue-line); color: var(--blue-deep); }
+    .chem-set.on {
+        background: var(--blue);
+        border-color: var(--blue);
+        color: var(--on-blue);
+        font-weight: 600;
+    }
+    .chem-set:focus-visible { outline: 2px solid var(--blue-line); outline-offset: 2px; }
+
+    /* monitoring-unit cards: the whole card is the click target, and the tick
+       replaces the plus so a glance answers "is this fitted" without reading */
+    .mon-card {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        padding: 11px 12px;
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        background: var(--card);
+        cursor: pointer;
+        transition: border-color .16s ease, background .16s ease;
+    }
+    .mon-card:hover { border-color: var(--blue-line); }
+    .mon-card.is-on { border-color: var(--blue); background: var(--blue-tint); }
+    .mon-card:has(input:focus-visible) { outline: 2px solid var(--blue-line); outline-offset: 2px; }
+    .mon-box {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        margin-top: 1px;
+        display: grid;
+        place-items: center;
+        border: 1px solid var(--rule);
+        border-radius: 5px;
+        background: var(--card);
+        font-size: 11px;
+        line-height: 1;
+        color: var(--faint);
+    }
+    .mon-card.is-on .mon-box { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
+    .mon-tick { display: none; }
+    .mon-card.is-on .mon-plus { display: none; }
+    .mon-card.is-on .mon-tick { display: inline; }
+
+    .se-tab {
+        height: 40px;
+        padding: 0 12px;
+        display: inline-flex;
+        align-items: center;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        background: none;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--muted);
+        cursor: pointer;
+        white-space: nowrap;
+        transition: color .16s ease, border-color .16s ease;
+    }
+    .se-tab:hover { color: var(--blue-deep); }
+    .se-tab.on {
+        color: var(--blue-deep);
+        font-weight: 600;
+        border-bottom-color: var(--blue);
+    }
+    .se-tab:focus-visible {
+        outline: 2px solid var(--blue-line);
+        outline-offset: -2px;
+        border-radius: 6px;
+    }
+
+    .alert-error {
+        border: 1px solid var(--danger-line);
+        background: var(--danger-bg);
+        color: var(--bad);
+        border-radius: 12px;
+        padding: 10px 14px;
+        font-size: 13px;
+    }
+    .alert-ok {
+        border: 1px solid var(--rule);
+        background: var(--tag-ok);
+        color: var(--ok);
+        border-radius: 12px;
+        padding: 10px 14px;
+        font-size: 13px;
+    }
+}
+
+
+/* ============================================================
+   The system editor — PORTED VERBATIM from the mockup.
+
+   master.html:575-821, the `.sysed*` block, copied as-is. Not
+   re-expressed in Tailwind, not re-measured: the drawer's markup
+   carries these class names and this block decides every size,
+   weight and gap. That is the whole point — rewriting the same
+   design as Tailwind utilities is how the tab fonts drifted away
+   from the mockup in the first place (a `text-[13px]` here, a
+   `font-semibold` there, and no single place holding the design).
+
+   Tailwind stays in charge of everything OUTSIDE the drawer, and
+   of the drawer's outer shell (the overlay, the card, the scroll
+   box). Inside a panel, these classes are the design.
+
+   Only edits to the original are marked `APP:` below.
+   ============================================================ */
+.sysed{display:flex;flex-direction:column;gap:18px}
+.sysed .sub{font-size:12.5px;color:var(--muted);margin:0;line-height:1.5}
+/* identity first, then the flags, then the five tabs: the reader answers
+   "which system is this" once instead of hunting for it between tabs */
+/* treatment program is the longest label in the row ("OCWS — Open Cooling
+   Water System"), so it gets the spare width instead of an equal share */
+.sysed-ctx{display:grid;grid-template-columns:1fr 1fr 0.9fr 1.5fr;gap:14px}
+.sysed-ctx .f{display:flex;flex-direction:column;gap:5px;min-width:0}
+.sysed-ctx label{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
+.sysed-ctx input,.sysed-ctx select{height:38px;border:1px solid var(--rule);border-radius:9px;
+  background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:0 10px;width:100%}
+.sysed-ctx input:focus,.sysed-ctx select:focus{outline:none;border-color:var(--blue)}
+.sysed-flags{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:12px 14px;
+  border:1px solid var(--rule);border-radius:10px;background:var(--surface)}
+.sysed-flag{display:inline-flex;align-items:center;gap:9px;margin:0;font-size:13px;color:var(--ink);cursor:pointer}
+.sysed-flag input{width:auto;height:auto;flex:none}
+.sysed-flagnote{flex:1;min-width:240px;font-size:12px;color:var(--faint);line-height:1.45}
+/* the explanation is reference, not instructions being read every time — it
+   sits behind an ⓘ that reveals it on hover or focus instead of taking a third
+   of the row to say the same thing on every open */
+.flagnote-wrap{position:relative;display:inline-flex;align-items:center;margin-left:auto}
+/* A bare ⓘ in --faint reads as a smudge at 16px, and it only ever opened on
+   hover — unreachable on a touch screen and invisible to anyone who does not
+   happen to sweep the pointer across it. It now wears a ring and a tinted
+   face so it reads as a control, and the shared click handler toggles it. */
+.flagnote-btn{display:inline-flex;align-items:center;justify-content:center;width:20px;
+  height:20px;border-radius:50%;color:var(--muted);background:var(--surface);
+  border:1px solid var(--rule);cursor:pointer;transition:color .12s,border-color .12s,background .12s}
+.flagnote-wrap.on .flagnote-btn{color:var(--blue);border-color:var(--blue-line);background:var(--blue-tint2)}
+.flagnote-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;
+  stroke-linecap:round}
+.flagnote-btn:hover,.flagnote-btn:focus-visible{color:var(--blue);outline:none}
+.flagnote-btn:focus-visible{outline:2px solid var(--blue-tint);outline-offset:2px}
+.flagnote-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:5;width:330px;
+  padding:10px 12px;border:1px solid var(--rule);border-radius:10px;
+  background:var(--card);box-shadow:0 14px 30px rgba(6,18,32,.22);
+  font-size:12px;line-height:1.5;color:var(--muted);
+  opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .12s,transform .12s}
+.flagnote-wrap:hover .flagnote-pop,.flagnote-wrap.on .flagnote-pop,
+.flagnote-btn:focus-visible+.flagnote-pop,
+.flagnote-btn:focus+.flagnote-pop{opacity:1;visibility:visible;transform:none}
+/* a locked COC reads as unavailable before it is even tried */
+.sysed-flag.is-off{cursor:not-allowed}
+.sysed-flag.is-off>span:last-child{color:var(--faint)}
+/* four columns hold down to ~760px; below that the program label is the first
+   thing to suffer, so it wraps to two rows rather than crushing the row */
+@media (max-width:760px){ .sysed-ctx{grid-template-columns:1fr 1fr} }
+@media (max-width:480px){ .sysed-ctx{grid-template-columns:1fr} }
+.sysed-ctx .f input:focus,.sysed-ctx .f select:focus{outline:none;border-color:var(--blue)}
+.sysed-tabs{display:flex;gap:2px;border-bottom:1px solid var(--rule);flex-wrap:wrap;margin-top:2px}
+.sysed-tabs button{height:40px;padding:0 15px;border:0;background:none;color:var(--muted);
+  font:inherit;font-size:13.5px;cursor:pointer;border-bottom:2px solid transparent}
+.sysed-tabs button:hover{color:var(--ink)}
+.sysed-tabs button.on{color:var(--blue-deep);border-bottom-color:var(--blue);font-weight:600}
+.sysed-tabs button[hidden]{display:none}
+.sysed-tabs button:disabled{color:var(--faint);cursor:not-allowed;border-bottom-color:transparent}
+.sysed-tabs button:disabled:hover{color:var(--faint)}
+.sysed-panel{display:none;gap:14px;flex-direction:column}
+.sysed-panel.on{display:flex}
+.sysed-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
+/* a group heading spans the whole grid, so a 30-field tab reads as six
+   questions instead of one wall */
+.sysed-group{grid-column:1/-1;margin:6px 0 -4px;padding-top:12px;border-top:1px solid var(--rule);
+  color:var(--muted);font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.sysed-group:first-child{margin-top:0;padding-top:0;border-top:0}
+/* the unit rides inside its box; the chip is out of the tab order */
+.unit-input{position:relative;display:block}
+.unit-input .unit-chip{position:absolute;top:50%;right:10px;transform:translateY(-50%);
+  pointer-events:none;color:var(--faint);font-size:11.5px;font-weight:600}
+.unit-input input{padding-right:56px}
+.sysed-grid .f.is-off label{color:var(--faint)}
+.sysed-grid .f.is-off input,.sysed-grid .f.is-off select{opacity:.5;cursor:not-allowed}
+/* a derived field is not disabled — it is computed, and looks like a result
+   rather than a box waiting for input */
+.sysed-grid .f.is-derived .ro-val{display:flex;align-items:center;height:38px;
+  border:1px dashed var(--rule);border-radius:9px;background:var(--surface);
+  color:var(--muted);font-size:13px;padding:0 10px}
+.sysed-grid .f.is-derived .unit-input input{display:none}
+.sysed-grid .f.is-derived .unit-chip{opacity:.7}
+/* the note under a derived field explains why it cannot be typed into.  The
+   panel's own label rule is scoped to `.addform`, so without this the note
+   fell back to the browser default and shouted louder than the field it
+   describes. */
+.sysed .fnote,.sysed-grid .fnote{font-size:11.5px;color:var(--muted);line-height:1.45;
+  text-transform:none;letter-spacing:normal;font-weight:400}
+/* A yes/no operating field is a switch, not a boxed tick: the box drew a
+   second empty rectangle inside the field, which read as another input asking
+   to be filled rather than as a state that is already set.  The real checkbox
+   is hidden but still the control — labels and `change` events keep working. */
+.sysed-check,.sysed-flag{position:relative}
+.sysed-check{display:flex;align-items:center;gap:10px;height:38px;font-size:13px;
+  color:var(--ink);cursor:pointer;width:100%}
+/* the real checkbox stays the control — labels, `change` and `disabled` all
+   keep working — but it is taken out of flow so the switch can stand in it */
+.sysed-grid .sysed-check input,.sysed .sysed-check input,
+.sysed-flag input{position:absolute;top:0;left:0;width:36px;height:20px;
+  margin:0;padding:0;border:0;opacity:0;flex:none;pointer-events:none}
+.sw{position:relative;flex:none;display:inline-block;width:36px;height:20px;border-radius:999px;
+  background:var(--sw-off);transition:background .15s}
+.sw::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;
+  border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.25);
+  transition:transform .15s}
+input:checked + .sw{background:var(--blue)}
+input:checked + .sw::after{transform:translateX(16px)}
+input:focus-visible + .sw{outline:2px solid var(--blue);outline-offset:2px}
+input:disabled + .sw{opacity:.5}
+input:disabled ~ .sc-word{opacity:.5}
+.sc-word{color:var(--muted)}
+/* the panel's own fields reuse the dialog's control styling rather than
+   inheriting the page's */
+.sysed-grid .f,.sysed .f{display:flex;flex-direction:column;gap:5px;min-width:0}
+.sysed-grid label{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
+/* The live form marks a field it will not save without.  The star is decorative
+   here (aria-hidden) because the field itself carries required/aria-required —
+   a screen reader must not read "asterisk" where it can read "required". */
+.rq{color:var(--bad);margin-left:2px}
+.sysed-grid input,.sysed-grid select{height:38px;border:1px solid var(--rule);border-radius:9px;
+  background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:0 10px;width:100%}
+.sysed-grid input:focus,.sysed-grid select:focus{outline:none;border-color:var(--blue)}
+.sysed-card{border:1px solid var(--rule);border-radius:12px;padding:16px 18px;background:var(--card)}
+.sysed-card h3{font-size:14px;color:var(--ink);margin:0 0 4px}
+.sysed-card .chint{font-size:12px;color:var(--muted);margin:0 0 12px;line-height:1.45}
+/* the 46 parameters arrive as two cards, each with its own heading and count,
+   so a reader can see at a glance what this program actually watches */
+.wq-group{margin:0 0 14px;padding:12px 14px;border:1px solid var(--rule);border-radius:12px;
+  background:var(--card)}
+.wq-group:last-child{margin-bottom:0}
+.wq-hd{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:11px;font-weight:700;
+  letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+/* a column header that lines up with the 46 rows below it, so the two limit
+   boxes and Trace are named once rather than on every row */
+.wq-cols{display:grid;grid-template-columns:1fr 120px 120px 78px;gap:12px;align-items:center;
+  flex:1;margin-left:6px;font-size:10px;font-weight:600;letter-spacing:.04em;color:var(--faint)}
+.wq-cols>span{text-align:center}
+.wq-cols .wq-trc{display:inline-flex;align-items:center;justify-content:flex-end;gap:4px}
+/* The Trace heading is the last cell of the row, and its pills below are
+   right-aligned in that same column. Centring the heading's own contents left
+   its ⓘ ending 10.6px short of the pills' right edge — measured 1165.6 against
+   1176.2. Flush right, the heading and every pill under it share one edge. */
+.wq-cols .flagnote-btn{width:15px;height:15px}
+.wq-cols .flagnote-btn svg{width:13px;height:13px}
+.wq-cols .flagnote-wrap{margin-left:0}
+.wq-cols .flagnote-pop{width:280px;font-weight:400;letter-spacing:0;text-transform:none}
+/* Preselect: a one-line convenience bar above the two cards, shown only while
+   adding.  It is not a setting of the system, so it is not styled as one. */
+.wq-pre{display:flex;align-items:center;justify-content:space-between;gap:18px;
+  margin:0 0 14px;padding:11px 14px;border:1px solid var(--rule);border-radius:12px;
+  background:var(--surface)}
+.wq-pre-t{font-size:13px;font-weight:600;color:var(--ink)}
+.wq-pre-s{margin:3px 0 0;font-size:11.5px;color:var(--muted);line-height:1.45}
+.wq-pre-sw{position:relative;display:inline-flex;align-items:center;flex:none;cursor:pointer}
+.wq-pre-sw input{position:absolute;opacity:0;width:0;height:0;margin:0;pointer-events:none}
+.wq-n{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;
+  padding:0 6px;border-radius:9px;background:var(--blue-tint2);color:var(--blue-deep);
+  font-size:10.5px;font-weight:700;letter-spacing:0}
+.sysed-param{display:grid;grid-template-columns:1fr 120px 120px 78px;gap:12px;align-items:center;
+  padding:8px 0;border-bottom:1px solid var(--rule)}
+.sysed-param:last-child{border-bottom:0}
+.sysed-param .pn{display:inline-flex;align-items:center;gap:10px;font-size:13px;color:var(--ink);min-width:0;cursor:pointer}
+/* the real checkbox is the control but is taken out of flow so the switch can
+   stand in it — the same arrangement the panel's own flags use */
+.sysed-param .pn input[type=checkbox],.sysed-param .tr input[type=checkbox]{
+  position:absolute;opacity:0;width:0;height:0;margin:0;padding:0;border:0;pointer-events:none}
+.sysed-param .pn{position:relative}
+.sysed-param .pn-t{min-width:0;overflow-wrap:anywhere}
+/* a touch smaller than the panel's flags: 46 of them stack one per row here */
+.sysed-param .sw{width:32px;height:18px}
+.sysed-param .sw::after{width:14px;height:14px;top:2px;left:2px}
+.sysed-param input:checked+.sw::after{transform:translateX(14px)}
+/* Trace is a small pill rather than a bare tick with a word after it: the tick
+   sat on the row's baseline and read as a third loose input */
+.sysed-param .tr{justify-self:end;cursor:pointer}
+.sysed-param .tr-b{display:inline-flex;align-items:center;height:26px;padding:0 10px;
+  border:1px solid var(--rule);border-radius:999px;background:var(--card);
+  font-size:11.5px;font-weight:600;color:var(--muted);transition:background .12s,color .12s,border-color .12s}
+.sysed-param .tr:hover .tr-b{border-color:var(--blue-line);color:var(--ink)}
+.sysed-param .tr input:checked+.tr-b{background:var(--blue);border-color:var(--blue);color:#fff}
+.sysed-param .tr input:focus-visible+.tr-b{outline:2px solid var(--blue);outline-offset:2px}
+.sysed-param input[type=text]{height:34px;border:1px solid var(--rule);border-radius:8px;
+  background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:0 9px;width:100%;min-width:0}
+.sysed-param input[type=text]:focus{outline:none;border-color:var(--blue)}
+.sysed-param .tr{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);justify-self:end}
+.sysed-param.off .pn{color:var(--faint)}
+.sysed-param.off input[type=text]{opacity:.45}
+.sysed-sets{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sysed-sets button{height:34px;padding:0 13px;border:1px solid var(--rule);border-radius:8px;
+  background:var(--card);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.sysed-sets button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+/* a set is one capsule: the name and the × that removes it share the outline,
+   so "which set does this × belong to" never has to be guessed */
+/* The outline is an INSET box-shadow rather than a border: a border draws
+   outside the children, so the × hover could never cover it and kept a ring of
+   the capsule's colour around the red.  An inset shadow paints in the
+   background layer, so a child with its own background covers it cleanly. */
+.setcap{display:inline-flex;align-items:stretch;box-shadow:inset 0 0 0 1px var(--rule);
+  border-radius:8px;background:var(--card);overflow:hidden}
+/* the capsule itself turns blue, not just its name button: painting only the
+   button left the × sitting on a white stub inside a blue outline, which read
+   as a broken control */
+.setcap.on{background:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.setcap>button{height:32px;border:0;border-radius:0;background:none}
+.setcap.on>button{background:none;color:#fff;font-weight:600}
+.setcap .x{display:inline-flex;flex:none;align-items:center;justify-content:center;
+  width:25px;min-width:25px;cursor:pointer;color:var(--faint);background:none;
+  border-left:1px solid var(--rule);box-sizing:border-box;
+  transition:color .12s,background .12s}
+.setcap.on .x{border-left-color:rgba(255,255,255,.3);color:rgba(255,255,255,.8)}
+/* hover is a hint, not an alarm: the × dims toward red instead of flooding the
+   capsule, and the outline stays the capsule's own so the row does not gain a
+   second border when the pointer lands on it */
+/* hovering floods the × zone red as one clean block: the divider is painted
+   red too (not transparent — dropping it would shift the × by 1px), the
+   capsule's rounded corner is repeated on this edge, and no outline is drawn */
+.setcap .x:hover,.setcap.on .x:hover{color:#fff;background:var(--bad);
+  border-left-color:var(--bad);outline:none;border-radius:0 8px 8px 0}
+.setcap .x svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.6;
+  stroke-linecap:round}
+.setcap .x:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.sysed-sets .add{margin-left:0}
+/* Monitoring is a grid of tick-cards rather than a picker behind a button:
+   every facility the program offers is on screen at once, so what is left off
+   reads as clearly as what is on.  The catalogue string is
+   "Brand® Model - What it measures", split on the dash into a name and a line
+   of small print; the whole string is the stored value and stays in the title. */
+.mon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.mon-card{position:relative;display:flex;align-items:flex-start;gap:12px;
+  padding:12px 13px;border:1px solid var(--rule);border-radius:10px;background:var(--card);
+  cursor:pointer;transition:border-color .12s,background .12s}
+.mon-card:hover{border-color:var(--blue-line);background:var(--surface)}
+.mon-card.on{border-color:var(--blue);background:var(--blue-tint2)}
+.mon-card input{position:absolute;opacity:0;width:0;height:0;margin:0;pointer-events:none}
+.mon-c-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mon-c-t b{font-size:13px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.mon-c-t small{font-size:11.5px;color:var(--muted);line-height:1.4}
+/* the tick is centred by the box's own flex.  It is drawn as two borders on a
+   small rect rotated 45°, whose optical centre is not its box centre, so a
+   nudge was tempting — any nudge leaves it visibly off at another size.  A
+   centred box reads level, which is what the eye checks. */
+.mon-c-box{flex:none;display:inline-flex;align-items:center;justify-content:center;
+  width:18px;height:18px;margin-top:1px;border:1.5px solid var(--rule);
+  border-radius:5px;background:var(--card);transition:background .12s,border-color .12s}
+.mon-card.on .mon-c-box{background:var(--blue);border-color:var(--blue)}
+.mon-c-box::after{content:"";width:4px;height:7px;margin:0;
+  border-right:2px solid #fff;border-bottom:2px solid #fff;
+  transform:rotate(45deg) scale(0);transition:transform .12s}
+.mon-card.on .mon-c-box::after{transform:rotate(45deg) scale(1)}
+.mon-card input:focus-visible+.mon-c-box{outline:2px solid var(--blue);outline-offset:2px}
+/* the tab needs one line saying what the list is for — a grid of boxes on its
+   own never explained why the unit was being recorded */
+.mon-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin:0 0 14px}
+.mon-t{font-size:13px;font-weight:600;color:var(--ink)}
+.mon-s{margin:3px 0 0;font-size:11.5px;color:var(--muted);line-height:1.5;max-width:70ch}
+@media (max-width:760px){ .mon-hd{flex-direction:column;align-items:stretch} }
+@media (max-width:860px){
+  .sysed-grid{grid-template-columns:1fr}
+  .sysed-param{grid-template-columns:1fr 92px 92px auto}
+}
+
+
+/* ---- the dialog shell around the ported panel ---------------------------
+   `.mdlg .mbox / .mhead / .mbody / .mfoot`, master.html:217-267, copied for
+   the same reason as the block above: the drawer's chrome is part of the
+   design, and 22px of body padding is what makes the Operating grid 602.7px
+   a column instead of the 630px a zero-padded box gave it. */
+/* Tailwind's preflight leaves the page on `line-height:1.5`, and every rule in
+   the ported panel inherits it: a 13px `<b>` in a monitoring card measured
+   19.5px of line box where the mockup's `normal` gives 13.8, so each card stood
+   3.7px taller than the one it copies. Stating `normal` once here fixes every
+   descendant at the source instead of adding a line-height to each rule. */
+.mdlg{position:fixed;inset:0;z-index:70;display:none;place-items:center;padding:24px;
+  line-height:normal;
+  background:rgba(16,35,58,.42)}
+.mdlg.on{display:grid}
+.mdlg .mbox{width:100%;max-width:760px;max-height:88vh;display:flex;flex-direction:column;
+  border:1px solid var(--rule);border-radius:16px;background:var(--card);
+  box-shadow:0 24px 64px rgba(16,35,58,.30);overflow:hidden}
+.mdlg .mbox.wide{max-width:1280px}
+.mdlg .mhead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;
+  padding:18px 22px;border-bottom:1px solid var(--rule);background:var(--surface)}
+.mdlg .mhead h2{margin:0 0 4px;font-size:18px;font-weight:700;color:var(--ink)}
+/* Tailwind's preflight resets every heading to `font-weight:inherit` (400), so
+   a copied `font-size` alone left the dialog title thin where the mockup's own
+   h2 rule never had to fight a reset. The mockup's h2 measured 700; this one
+   measured 400 until the weight was stated. */
+/* every heading inside the ported panel, for the same reason */
+.mdlg h3, .mdlg .sysed-card h3, .mdlg .mon-t, .mdlg .wq-pre-t { font-weight: 700; }
+.mdlg .mon-t, .mdlg .wq-pre-t { font-weight: 600; }
+.mdlg .mhead p{margin:0;font-size:13px;color:var(--muted);line-height:1.5}
+.mdlg .mclose{width:32px;height:32px;flex:none;border:0;border-radius:8px;background:none;
+  color:var(--muted);font-size:22px;line-height:1;cursor:pointer}
+.mdlg .mclose:hover{background:var(--rowline);color:var(--ink)}
+.mdlg .mbody{padding:20px 22px;overflow:auto;flex:1;overscroll-behavior:contain;
+  /* no layout gutter. A classic scroll bar takes 11px out of the content box, so
+     every panel measured 1223.4 wide where the mockup's 1234.2 — and the mockup's
+     14px bar is drawn as an OVERLAY (its `.mbody` reports clientWidth ==
+     offsetWidth), which is how the rows keep the full width while the bar still
+     shows. `scrollbar-gutter:stable both-edges` in the app reserved space for a
+     second bar it never draws. */
+  scrollbar-gutter:auto;
+  scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+/* the fade belongs only to a body that really runs past its edge. The PIC
+   popup fits, and fading its first and last line hid a field that was right
+   there — the mockup scopes the same rule with `:not(.pickdlg)`
+   (master.html:238). */
+.mdlg:not(.pickdlg) .mbody{
+  mask-image:linear-gradient(to bottom,transparent 0,#000 8px,#000 calc(100% - 12px),transparent 100%);
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 8px,#000 calc(100% - 12px),transparent 100%)}
+/* `overflow: overlay` (legacy) and Chromium's `::-webkit-scrollbar` both DREW
+   the bar over the content instead of taking a lane from it; the app was still
+   losing 11px because the page-level `scrollbar-width: thin` on `.mbody` made
+   Chromium reserve a lane. The mockup's own `.mbody` reports
+   `clientWidth == offsetWidth` (no lane at all), which is the only way a panel
+   can measure 1234.2 wide and still scroll. Declaring the bar only through
+   `::-webkit-scrollbar` keeps it drawing without the lane. */
+.mdlg .mbody{scrollbar-width:none;scrollbar-gutter:auto}
+.mdlg .mbody::-webkit-scrollbar{width:14px}
+.mdlg .mbody::-webkit-scrollbar-track{background:transparent}
+.mdlg .mbody::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:999px;
+  border:5px solid transparent;background-clip:padding-box}
+.mdlg .mbody::-webkit-scrollbar-thumb:hover{background:var(--scroll-h);background-clip:padding-box}
+.mdlg .mfoot{display:flex;align-items:center;gap:10px;justify-content:flex-end;
+  padding:14px 22px;border-top:1px solid var(--rule);background:var(--surface)}
+/* the lift belongs only where content runs under the bar (mockup, same scope) */
+.mdlg:not(.pickdlg) .mfoot{box-shadow:0 -10px 18px -16px rgba(16,35,58,.55)}
+.mdlg.pickdlg .mbody{padding-bottom:22px}
+/* The mockup's label line box is the browser's default (13.55px at 11px),
+   not Tailwind's `1.5` (16.5px): the extra 3px per field pushed every row of
+   the Operating grid out of step with the panel it copies. `line-height:
+   normal` is what the mockup inherits; stating it keeps Tailwind's preflight
+   from putting it back. */
+.sysed-ctx label,
+.sysed-grid label,
+.sysed .f > label { line-height: normal; }
+/* The panels hide a field by class, and `.f` is `display:flex` with specificity
+   0,1,1 in the ported block — which beats the UA's `[hidden]{display:none}` at
+   0,1,0. Before the port the app used Tailwind's `.hidden` (`display:none`,
+   0,1,0) and JavaScript toggled it; the mockup markup uses the same class, so
+   the `.f` rule silently un-hid every field the chemical tab closes under a
+   method. `.hidden` wins on source order here, which is enough.
+*/
+.sysed-grid .f.hidden,
+.sysed-panel .f.hidden { display: none; }
+
+/* the painted control keeps the mockup's side padding of 10px: `.field` sets
+   12px for the site's own inputs, and the mockup overrides the select control
+   to 10px (master.html:352) so a selected name and a typed value line up */
+.sysed-grid .native-choice > .field-control,
+.sysed-ctx .native-choice > .field-control {
+    height: 38px;
+    border-radius: 9px;
+    padding: 0 10px;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+
+@media (max-width: 720px) {
+    .top { gap: 10px; padding: 0 14px; }
+    .top h1 { font-size: 18px; }
+    .me > div:last-child { display: none; }
+    .langbtn { display: none; }
+}
+/* narrow phones: the bell is the first control to go, so the title keeps room */
+@media (max-width: 560px) {
+    .top .icobtn[data-notif] { display: none; }
+    .top { gap: 8px; }
+    .crumb { display: none; }
+    .main { margin-left: calc(var(--rail) + var(--gap) * 2); }
+    .body { padding-right: var(--gap); }
+}
+
+/* ---------------------------------------------------------------- login */
+/* Two cards: the brand on the left, the sign-in form on the right. They stack
+   on a narrow window instead of the form widening to full width alone —
+   hiding one card entirely was what made the form look off-centre. */
+.login-wrap {
+    position: relative;
+    isolation: isolate;
+    /* html is scaled by --zoom, so 100vh here resolves to the viewport *before*
+       the scale and renders short — divide it back out, or the cards sit high */
+    min-height: calc(100vh / var(--zoom));
+    display: flex;
+    /* safe: a short window scrolls the cards instead of clipping the top one,
+       which plain centering does (the overflow above the centre is unreachable) */
+    align-items: center;
+    align-items: safe center;
+    justify-content: center;
+    padding: 24px 22px;
+    background: var(--surface);
+    overflow: auto;
+}
+/* backdrop: open sky above, water below (drawn on canvas) */
+.login-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    /* the tint starts where the canvas horizon is (HORIZON in login-bg.js);
+       if these two drift apart a band of plain surface shows between them */
+    background:
+        linear-gradient(to bottom, var(--surface) 0%, var(--surface) 30%, var(--blue-tint) 100%);
+}
+.login-bg canvas { position: absolute; inset: 0; display: block; }
+
+/* theme switch on the login screen, same pair of glyphs as the app topbar */
+.login-theme {
+    position: fixed;
+    top: 18px;
+    right: 18px;
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    border: 1px solid var(--rule);
+    background: color-mix(in srgb, var(--card) 82%, transparent);
+    color: var(--muted);
+    box-shadow: 0 6px 18px rgba(16, 35, 58, .07);
+    backdrop-filter: blur(6px);
+    cursor: pointer;
+    transition: color .18s ease, border-color .18s ease, transform .18s ease;
+}
+.login-theme:hover { color: var(--ink); border-color: var(--blue-line); }
+.login-theme:active { transform: scale(.96); }
+.login-theme:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.login-theme svg { width: 18px; height: 18px; }
+.login-theme .i-sun { display: none; }
+html[data-theme="dark"] .login-theme .i-sun { display: block; }
+html[data-theme="dark"] .login-theme .i-moon { display: none; }
+.login-bg.is-static canvas { display: none; }
+
+/* break-glass panel: unrolls from its own top edge rather than popping in.
+   0fr → 1fr lets the browser measure the form, so no height is hardcoded and
+   nothing has to be re-measured when the copy or the error message changes. */
+.bg-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows .3s cubic-bezier(.4, 0, .2, 1);
+}
+.bg-panel > .bg-panel-inner {
+    overflow: hidden;
+    min-height: 0;
+}
+.bg-panel.is-open { grid-template-rows: 1fr; }
+.bg-panel-inner > form {
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity .22s ease .06s, transform .28s cubic-bezier(.4, 0, .2, 1) .06s;
+}
+.bg-panel.is-open .bg-panel-inner > form {
+    opacity: 1;
+    transform: none;
+}
+/* the chevron turns as the panel opens, same beat as the rule beside it */
+#bgChevron { transition: transform .26s cubic-bezier(.4, 0, .2, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+    .bg-panel, .bg-panel-inner > form, #bgChevron { transition: none; }
+    .bg-panel-inner > form { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .login-bg canvas { display: none; }
+}
+.login-grid {
+    width: 100%;
+    max-width: 940px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 22px;
+    /* start, not stretch: only the sign-in card grows when the break-glass
+       panel opens. The brand card keeps its own height so its copy stays
+       anchored at the top instead of being spread down a taller box. */
+    align-items: start;
+}
+.login-brand {
+    border: 1px solid var(--rule);
+    border-radius: var(--rfloat);
+    background: var(--card);
+    /* same lift as the sign-in card: two panels side by side at different
+       depths is what reads as "one was pasted on top of the other" */
+    box-shadow: 0 8px 26px rgba(16, 35, 58, .07);
+    padding: 28px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+.login-card {
+    border: 1px solid var(--rule);
+    border-radius: var(--rfloat);
+    background: var(--card);
+    box-shadow: 0 8px 26px rgba(16, 35, 58, .07);
+    padding: 28px;
+}
+html[data-theme="dark"] .login-card,
+html[data-theme="dark"] .login-brand { box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+
+@media (max-width: 860px) {
+    .login-grid { grid-template-columns: minmax(0, 1fr); max-width: 480px; }
+    .login-brand { padding: 22px; }
+    .login-brand h1 { font-size: 21px !important; }
+    .login-brand ul { display: none; }
+    .login-card { padding: 22px; }
+}
+
+/* ============================================================
+   SPLASH — arrives as a plain mark; during a request the mark fills
+   with liquid whose surface is a rolling wave, not a straight edge.
+
+   Everything lives inside one SVG (see components/splash.blade.php):
+   the water is a mask, so the wave shape clips the logo itself rather
+   than sitting on top of it as a stripe. Two waves roll at different
+   speeds, which is what stops the surface reading as a repeating comb.
+   ============================================================ */
+.splash {
+    position: fixed;
+    inset: 0;
+    z-index: 90; /* above the theme button (38) and every card */
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+    opacity: 1;
+    visibility: visible;
+    /* no transition here on purpose: every hide is instant, and the single
+       exit that should fade sets its transition inline at release time */
+}
+
+/* A page that never shows the plate ships is-gone in the HTML. Without this,
+   the transition would run from the element's *default* style (opacity 1,
+   visible) toward the hidden rule, so the page loaded with a transparent
+   full-screen sheet sitting on top for 450ms — invisible, but still eating
+   clicks, and long enough to look like a flash on every navigation. */
+.splash[data-mode="none"] { transition: none; }
+
+/* Hiding is a hard cut by default. The one exit that was meant to be seen —
+   the landing splash after its hold — opts back into the fade with an inline
+   transition in splash.blade.php. Doing it per-instance instead of on :not()
+   keeps every other hide instant, which is what stops a ghost of the plate
+   sitting invisibly over the page for 450ms after logout. */
+.splash.is-gone {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: none;
+}
+
+.splash-mark {
+    width: 176px;
+    /* the logo is 242x260 */
+    aspect-ratio: 242 / 260;
+}
+.splash-mark .liquid {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+/* landing: the whole mark, and only the whole mark */
+.splash-mark .ghost { opacity: 1; transition: opacity .5s ease; }
+.splash.is-loading .splash-mark .ghost { opacity: .12; }
+
+/* ---- the rise ----------------------------------------------------------
+   The mask's water group starts below the mark and is lifted into place.
+   Starting below (not at 0) matters: the wave crests are drawn above the
+   waterline, so at y=0 a crest would already peek in at the top edge. */
+.splash-mark .rise {
+    transform: translateY(260px);
+    transition: transform 1.15s cubic-bezier(.4, .05, .2, 1);
+}
+.splash.is-loading .splash-mark .rise { transform: translateY(0); }
+
+/* Otherwise the water is parked at the bottom, and the plate is either idle
+   or is being reset for the next fill. Snapping matters twice: a plate that
+   arrives full (is-full) would otherwise transition *downwards* the moment
+   is-full is dropped, so is-loading then finds it already at the top and
+   nothing rises — the second sign-in of a session ran dry. And after hide()
+   a slow slide down behind a hidden plate is work nobody sees. */
+.splash:not(.is-loading):not(.is-full) .splash-mark .rise,
+.splash:not(.is-loading):not(.is-full) .splash-mark .rise-back {
+    transition: none;
+}
+
+/* landing on the far side of a submit: the water already climbed on the
+   page we left, so it arrives full. No second rise — that replay is the
+   flicker the user kept seeing. */
+.splash.is-full .splash-mark .rise {
+    transform: translateY(0);
+    transition: none;
+}
+
+/* ---- the rolling surface ----------------------------------------------
+   One period is 121 units. The path is drawn two periods wide and the
+   group is shifted by exactly one period, so the loop has no seam. The
+   back layer runs slower and lags: two surfaces at different rates are what
+   stop the waterline reading as one stamp repeating. */
+.splash-mark .roll { animation: splashRoll 3.2s linear infinite; }
+.splash-mark .roll-back { animation: splashRoll 5.1s linear infinite; animation-delay: -.9s; }
+
+@keyframes splashRoll {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-121px); }
+}
+
+/* the back surface arrives first and settles a little higher, so a hint of
+   water is already on the mark before the front surface cuts across it */
+.splash-mark .rise-back { transform: translateY(236px); }
+.splash.is-loading .splash-mark .rise-back { transform: translateY(10px); }
+.splash.is-full .splash-mark .rise-back {
+    transform: translateY(10px);
+    transition: none;
+}
+
+/* tinted, not transparent: a mask must stay fully opaque, so the depth is
+   painted into this copy of the logo instead — see splash.blade.php */
+.splash-mark .back { opacity: .55; }
+
+@media (prefers-reduced-motion: reduce) {
+    .splash { transition: none; }
+    .splash-mark .rise { transition: none; animation: none; }
+    .splash-mark .rise-back { transition: none; animation: none; }
+    .splash-mark .roll { animation: none; }
+    .splash-mark .roll-back { animation: none; }
+}
+
+/* ---- a panel ARRIVING, so a click has a beat ----------------------------
+
+   Opening a dialog is an instant DOM swap: the overlay and box go from
+   `display:none` to a full-screen grid between one frame and the next. On a
+   page that also reloads to open it, the eye gets a hard cut — which is what
+   "masih ga soft" describes. The mockup's own panels do not animate, but the
+   mockup also never reloads to open one, so copying its stillness here copies
+   the wrong half of it.
+
+   150ms scale-and-fade is deliberately SHORT. A longer one would be felt as
+   waiting on the app rather than as the app acknowledging the click, and it
+   would run on top of the ~300ms the navigation already costs. `both` holds
+   the first keyframe before the animation starts, so the box cannot paint at
+   full size for one frame first.
+
+   Opacity only on the overlay, and the box moves WITHOUT fading. An earlier
+   version faded the box too and the panel went see-through while it
+   arrived — the page behind it showed straight through the form, which is
+   the "panel ikut fade sehingga tembus pandang" in the report. A surface
+   that is going to be opaque must be opaque on its first frame; only its
+   position may animate. `scale(.985)` is small enough to read as settling
+   rather than as a zoom.
+
+   Respecting `prefers-reduced-motion` is not optional here — it is the same
+   promise the splash makes. */
+@keyframes dlg-in {
+    from { transform: scale(.985) translateY(-4px); }
+    to   { transform: none; }
+}
+
+/* NO veil animation. The overlay used to fade in from `opacity: 0`, which for
+   150ms let the page show straight through the form — the "abu abu transparan
+   di dalam form" in the report, and a direct violation of the anti-flash rule
+   (never start an element at `opacity: 0`). Only POSITION animates now. */
+/* `backwards`, NOT `both`: a forwards fill leaves `transform` on the box for
+   the rest of its life, and a transformed ancestor becomes the containing
+   block for every `position: fixed` descendant — the PIC popup (nested inside
+   this box in the markup) then painted its veil INSIDE the form instead of
+   over the page, so the form read as grey and see-through. `backwards` still
+   holds the first keyframe before the animation starts, which is the only
+   frame that needed holding. */
+#recordDlg > *, .mdlg.on > .mbox {
+    animation: dlg-in .15s cubic-bezier(.2, 0, .2, 1) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #recordDlg > *, .mdlg.on > .mbox { animation: none; }
+}
+
+/* A dialog SURFACE is opaque, always. Stated as its own rule rather than left
+   to the animation's `to` keyframe, so no future animation, transition or
+   utility class can make a panel see-through again by accident — the failure
+   was invisible in review because it only existed for the 150ms the tween
+   ran, and at speed it reads as a smear rather than as a bug. */
+#recordDlg > *,
+.mdlg .mbox,
+.mdlg .mhead,
+.mdlg .mfoot {
+    opacity: 1;
+}
+
+/* ============================================================
+   New report — the report editor
+   ============================================================ */
+/* The card that holds the tab row and the panels. It hugs its content: a
+   stretched card parks the action bar at the window floor with a field of
+   white between the two (mockup new-report.html:1126). */
+.rcard {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: var(--rfloat);
+    /* mockup `_ui.css:365` — the card is padded 20px top, which is what puts
+       the report number at y208 where the mockup prints it. */
+    padding: 20px var(--pad) var(--pad);
+    /* Tailwind preflight puts the page on line-height 1.5; the mockup's
+       body never sets one, so its 13px number segments stand 24px tall.
+       Same fix as `.mdlg` above — stated once at the root of the editor
+       instead of patching each rule. */
+    line-height: normal;
+}
+
+/* --- the two doors (FR-18) ---
+   On the mockup these are buttons that switch the editor in place; here they
+   are links, because the door is query-string state on a real document
+   (`?house=copy`) — the same choice, arrived at without re-implementing the
+   editor in two modes. */
+.doors { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 20px; }
+.door {
+    position: relative;
+    display: flex;
+    gap: 16px;
+    padding: 20px 22px;
+    border: 1px solid var(--rule);
+    border-radius: 16px;
+    background: var(--card);
+    text-align: left;
+    font: inherit;
+    text-decoration: none;
+    color: inherit;
+    transition: border-color .16s ease, box-shadow .16s ease;
+}
+.door:hover { border-color: var(--blue-line); box-shadow: 0 4px 14px rgba(0, 112, 192, .07); }
+.door.pick { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-tint); }
+.door .ico {
+    width: 46px; height: 46px; flex: 0 0 46px;
+    border-radius: 13px;
+    background: var(--blue-tint);
+    color: var(--blue-deep);
+    display: grid;
+    place-items: center;
+}
+.door .ico svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.door b { display: block; margin-bottom: 4px; font-size: 15px; font-weight: 600; }
+.door p { font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.door .cnt { margin-left: auto; align-self: flex-start; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.door .tick {
+    position: absolute; top: 16px; right: 16px;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--blue);
+    color: var(--on-blue);
+    display: none;
+    place-items: center;
+}
+.door.pick .tick { display: grid; }
+.door .tick svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 3; }
+
+/* --- the eight-segment number --- */
+.rid { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-variant-numeric: tabular-nums; font-size: 13px; }
+.rid .seg {
+    padding: 5px 9px;
+    border: 1px solid var(--rule);
+    border-radius: 7px;
+    background: var(--surface);
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+}
+.rid .seg.new { background: var(--blue-tint2); border-color: var(--blue-line); color: var(--blue-deep); }
+/* Pending segments are NOT faint to the point of unreadable: they are read
+   as "assigned on save", so they carry the same 4.5:1 the rest of the small
+   text does. Italic is the only difference. */
+.rid .seg.pending { color: var(--muted); font-weight: 500; font-style: italic; }
+.rid .sep { color: var(--faint); }
+
+.report-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 2px 0 4px; }
+.report-header > div { min-width: 0; }
+.report-header .sub { max-width: 58ch; font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+/* The number sits under the title and its sub-line and is one step down in
+   size: the mockup prints it as a peer of the heading on the right (new-report
+   .html:1146), the owner moved it here so the heading, the sub-line and the
+   number read as one stacked block (user, 29 Dec 2026). Same segments, shrunk
+   to 12px so they stay a caption and the chip still owns the right edge. */
+.report-header .rid { margin-top: 10px; font-size: 12px; }
+.report-header .rid .seg { padding: 4px 8px; border-radius: 6px; }
+.report-status {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px;
+    border: 1px solid var(--blue-line);
+    border-radius: 9px;
+    background: var(--blue-tint2);
+    color: var(--blue-deep);
+    font-size: 12px; font-weight: 600;
+    white-space: nowrap;
+}
+.report-status i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+/* --- the ten tabs ---
+   `overflow-y: hidden` is not optional: the tab is 44px tall inside a 43px
+   content box, so `overflow-x: auto` alone also turns on a vertical
+   scrollbar and paints arrows in the corner of the bar. The rule under the
+   row is an inset shadow, so it costs no layout. */
+.tabbar {
+    display: flex;
+    flex: none;
+    gap: 2px;
+    margin: 20px calc(var(--pad) * -1) 0;
+    padding: 0 var(--pad);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    box-shadow: inset 0 -1px 0 var(--rule);
+}
+.tabbar::-webkit-scrollbar { height: 0; display: none; }
+.tabbar button, .tabbar a {
+    display: flex; align-items: center; gap: 7px;
+    height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.tabbar button:hover, .tabbar a:hover { color: var(--blue-deep); }
+.tabbar button.on, .tabbar a.on { color: var(--blue-deep); font-weight: 600; border-bottom-color: var(--blue); }
+/* an unbuilt tab says so on the tab itself, once, instead of looking disabled
+   everywhere and reading as a broken app */
+.tabbar .soon { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); flex: none; }
+
+.tab-panel { padding-top: 22px; }
+.panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; padding-bottom: 2px; }
+.panel-head h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; color: var(--ink); text-wrap: balance; }
+/* wider than the mockup's 72ch on request (29 Des 2026): the long systems
+   paragraph wrapped to four cramped lines at 72ch — the user prefers a
+   wider measure over matching the mockup here */
+.panel-head p { margin: 0; font-size: 12.5px; line-height: 1.6; max-width: 100ch; text-wrap: pretty; color: var(--muted); }
+.required-note { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; align-self: center; font-size: 11.5px; color: var(--faint); white-space: nowrap; }
+.required-note i { color: var(--bad); font-style: normal; }
+
+/* --- General: the visit context strip --- */
+.context-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr 1.4fr;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding: 14px;
+    border: 1px solid var(--rule);
+    border-radius: 13px;
+    background: var(--surface);
+}
+.context-item { min-width: 0; padding: 1px 3px; }
+.context-item span { display: block; margin-bottom: 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+/* nowrap + ellipsis, as the mockup: a long customer name truncates inside
+   the card instead of growing the strip and moving every field down. */
+.context-item b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--ink); }
+
+/* --- the field grid, shared by General and Systems --- */
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 22px; margin-top: 22px; }
+.f { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.f.wide { grid-column: 1 / -1; }
+.f label { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.f label i { margin-left: 2px; color: var(--bad); font-style: normal; }
+.f input, .f select, .f textarea {
+    width: 100%;
+    height: 42px;
+    padding: 0 13px;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13.5px;
+}
+.f select {
+    appearance: none;
+    padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235B6472' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 14px;
+}
+.f input:focus, .f select:focus { outline: 2px solid var(--blue-tint); outline-offset: 0; border-color: var(--blue); }
+.f input[readonly] { background: var(--surface); color: var(--muted); cursor: default; pointer-events: none; }
+.f input[readonly]:focus { outline: none; border-color: var(--rule); }
+.f .hint { font-size: 11.5px; color: var(--faint); }
+/* the mockup's `.f` controls are 42px with 13px side padding and 13.5px text
+   (new-report.html:508); the master-data `.field-control` they share a class
+   with is 38px, so the general-tab fields stood 4px shorter than the form
+   they copy. */
+.fields .field-control { height: 42px; padding: 0 13px; border-radius: 10px; font-size: 13.5px; }
+
+/* --- the Systems tab ---
+   One system on screen at a time: the capsule row picks it, the grid shows its
+   readings full width. Ported from `mockup/new-report.html:233-393` — the
+   mockup replaced a sideways-scrolling matrix with this on 12 Dec 2026. */
+.system-context { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -4px 0 14px; }
+.context-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 10px;
+    border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 12px; }
+.context-chip b { color: var(--ink); font-weight: 600; }
+.context-sep { color: var(--faint); }
+
+.sys-single { display: flex; flex-direction: column; gap: 14px; }
+.sys-switch { border: 1px solid var(--rule); border-radius: 12px; background: var(--card); padding: 12px; }
+.sys-segs { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.sys-seg { display: flex; align-items: center; gap: 8px; min-height: 40px; min-width: 150px;
+    padding: 8px 10px 8px 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--card);
+    color: var(--muted); font: inherit; text-align: left; cursor: pointer;
+    transition: border-color .15s, background .15s, box-shadow .15s; }
+.sys-seg:hover { border-color: var(--blue-line); background: var(--blue-tint2); }
+.sys-seg.on { border-color: var(--blue); background: var(--blue-tint2); box-shadow: 0 0 0 2px var(--blue-tint); }
+.sys-seg .seg-name { font-size: 12.5px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.sys-seg .seg-tag { padding: 2px 9px; border-radius: 999px; background: var(--blue-tint); color: var(--blue-deep);
+    font-size: 9.5px; font-weight: 700; letter-spacing: .05em; }
+.sys-seg .seg-tag.is-mu { background: var(--rule); color: var(--muted); }
+/* the report's own reference, beside the plant's make-up fact: amber, anchor
+   mark — the same mark the reference picker's closed control carries
+   (mockup new-report.html:288) */
+.sys-seg .seg-tag.is-ref { display: inline-flex; align-items: center; gap: 3px;
+    background: var(--tag-warn); color: var(--warn); }
+.sys-seg .seg-tag.is-ref svg, .ref-pill svg { width: 9px; height: 9px; stroke: currentColor;
+    fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ref-pill { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px;
+    padding: 1px 6px; border-radius: 5px; background: var(--tag-warn); color: var(--warn);
+    font-size: 9.5px; font-weight: 700; letter-spacing: .05em; vertical-align: middle; }
+.native-choice > .field-control .ref-pill svg { width: 9px !important; height: 9px !important;
+    min-width: 9px; flex: 0 0 9px; stroke: var(--warn) !important; stroke-width: 2.4; }
+.sys-switch-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rowline); }
+.sys-switch-foot .sys-progress { margin-left: auto; }
+.sys-progress { font-size: 12px; color: var(--muted); }
+.sys-progress b { color: var(--ink); }
+.sys-progress.done b { color: var(--ok); }
+.sys-progress-done { color: var(--ok); font-weight: 600; }
+
+/* ---- the `+ Add` button, and the × on a capsule ---------------------------
+   The picker itself is the mockup's `#dlgPickSys` dialog; the button only
+   opens it. */
+.sys-seg-add { display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    align-self: stretch; min-height: 40px; padding: 0 12px; border: 1px dashed var(--rule);
+    border-radius: 10px; background: transparent; color: var(--blue); font: inherit;
+    font-size: 12.5px; font-weight: 600; cursor: pointer;
+    transition: border-color .15s, background .15s; }
+.sys-seg-add:hover { border-color: var(--blue); background: var(--blue-tint2); }
+.sys-seg-add svg { width: 12px; height: 12px; stroke: currentColor; fill: none;
+    stroke-width: 2; stroke-linecap: round; }
+.sys-seg-add.is-first { min-height: 40px; padding: 0 16px; }
+
+/* The × is pushed to the right edge of its capsule, so a system with a chip is
+   not a taller capsule than one without (mockup new-report.html:306). */
+.sys-seg .seg-x { margin-left: auto; display: grid; place-items: center; width: 22px; height: 22px;
+    border-radius: 6px; color: var(--faint); font-size: 15px; line-height: 1;
+    font-weight: 500; transition: background .15s, color .15s; }
+.sys-seg .seg-x:hover, .sys-seg .seg-x:focus-visible { background: var(--rule); color: var(--ink); outline: none; }
+/* an incomplete system is a quiet nudge, not an alarm — the × is a control,
+   and painting the control red made it read as an error on the segment */
+.sys-seg .seg-x.is-miss { color: var(--muted); }
+
+.pick-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.pick-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+    width: 100%; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px;
+    background: var(--card); font: inherit; text-align: left; cursor: pointer;
+    transition: border-color .15s, background .15s; }
+.pick-row:hover, .pick-row:focus-visible { border-color: var(--blue); background: var(--blue-tint2); outline: none; }
+.pick-name { font-size: 13px; font-weight: 600; color: var(--ink); }
+.pick-meta { font-size: 11.5px; color: var(--faint); }
+.pick-group { margin: 0 0 2px; padding: 0; font-size: 10.5px; font-weight: 600; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--faint); }
+.pick-group + .pick-group { margin-top: 8px; }
+
+/* ---- the CoC reference band ---------------------------------------------
+   Tag, label, value, note, progress on one band (mockup `cocRefBlock`). */
+.sys-ref { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-top: 12px; padding: 10px 12px; border: 1px solid var(--rule);
+    border-radius: 10px; background: var(--surface); font-size: 12px; color: var(--muted); }
+.sys-ref-tag { padding: 2px 7px; border-radius: 5px; background: var(--blue-tint);
+    color: var(--blue-deep); font-size: 9.5px; font-weight: 700; letter-spacing: .06em; }
+.sys-ref-tag.is-off { background: var(--rule); color: var(--muted); }
+.sys-ref-lbl { color: var(--faint); }
+/* the mockup's `.tbl-select` for the reference picker — one control, 220px
+   floor, matching the band's 32px height (new-report.html:341-346) */
+.sys-ref-sel { min-width: 220px; max-width: 100%; height: 32px; padding: 0 30px 0 10px;
+    border: 1px solid var(--rule); border-radius: 8px; background: var(--card); color: var(--ink);
+    font: inherit; font-size: 12px; cursor: pointer;
+    appearance: none; }
+/* the chevron is drawn by `select.js` on the `.field-control` face that
+   replaces this select — a CSS background here painted a SECOND one under it */
+.sys-ref-sel:focus-visible { outline: 2px solid var(--blue-tint); border-color: var(--blue); }
+.sys-ref .native-choice { width: auto; min-width: 220px; }
+.sys-ref .native-choice > .field-control { height: 32px; padding: 0 13px; font-size: 12px; border-radius: 8px; }
+.sys-ref .sys-progress { margin-left: auto; flex: none; order: 1; }
+.sys-ref-note { flex: 1 0 100%; order: 2; color: var(--faint); font-size: 11px; font-style: italic; }
+.sys-ref-note.warn { color: var(--warn); font-style: normal; }
+
+.sys-mu-banner { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px;
+    border: 1px solid var(--rule); border-radius: 10px; background: var(--surface);
+    color: var(--muted); font-size: 12.5px; line-height: 1.5; margin-bottom: 12px; }
+.sys-mu-banner b { color: var(--ink); }
+.sys-mu-banner svg { width: 16px; height: 16px; flex: none; margin-top: 1px;
+    stroke: var(--warn); fill: none; stroke-width: 1.8; stroke-linecap: round; }
+
+.sys-listwrap { display: block; width: 100%; }
+.sys-list { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.sys-list th { background: var(--surface); color: var(--faint); font-size: 10.5px; font-weight: 700;
+    letter-spacing: .06em; text-transform: uppercase; text-align: left; padding: 8px 12px;
+    border-bottom: 1px solid var(--rule); }
+.sys-list td { padding: 7px 12px; border-bottom: 1px solid var(--rowline); font-size: 12.5px;
+    vertical-align: middle; text-align: left; }
+.sys-list tbody tr:last-child td { border-bottom: 0; }
+.sys-list .sl-param { width: 44%; }
+.sys-list .sl-inc { width: 84px; text-align: center; }
+.sys-list .sl-inc .inc-switch { margin: 0 auto; }
+.sys-list .sl-val { width: 42%; }
+.sys-list .sl-inwrap { position: relative; display: block; }
+.sys-list .sl-inwrap .sl-input { padding-right: 66px; }
+.sys-list .sl-inunit { position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+    font-size: 11.5px; color: var(--faint); pointer-events: none; }
+.sys-list .sl-input { height: 36px; font-size: 13px; width: 100%; box-sizing: border-box;
+    padding: 0 10px; border: 1px solid var(--rule); border-radius: 8px;
+    background: var(--card); color: var(--ink); font-family: inherit; font-variant-numeric: tabular-nums; }
+.sys-list .sl-input:focus { outline: 2px solid var(--blue-tint); border-color: var(--blue); }
+.sys-list .sl-input:disabled { border-style: dashed; background: var(--surface); color: var(--faint); cursor: not-allowed; }
+/* A select row is enhanced by `select.js` into `.native-choice` + `.field-control`
+   — the same row height and radius as the inputs beside it, which the raw
+   `.sl-input` rule above cannot reach (the select is hidden). */
+.sys-list .native-choice { width: 100%; }
+.sys-list .native-choice > .field-control { height: 36px; padding: 0 10px; border-radius: 8px; font-size: 13px; }
+.sys-list tr.is-off .sl-param label { color: var(--faint); }
+.sys-list tr.is-mu td { background: var(--surface); }
+.sys-list tr.sl-derived td { background: transparent; }
+.sys-list .sl-ro { display: flex; align-items: center; height: 36px; padding: 0 10px;
+    border: 1px dashed var(--rule); border-radius: 8px; background: var(--surface);
+    font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums;
+    cursor: default; user-select: none; }
+.sys-list .sl-ro:empty::before { content: '—'; color: var(--faint); }
+.sys-list .sl-note { display: block; margin-top: 3px; font-size: 11px; color: var(--faint);
+    font-weight: 400; letter-spacing: 0; text-transform: none; }
+.sys-list .tag.calc { background: transparent; border: 1px solid var(--rule); color: var(--faint); }
+.sys-foot { margin: 10px 0 0; color: var(--faint); font-size: 11.5px; }
+.sys-foot b { color: var(--muted); }
+
+/* The mockup's own switch, size and all (`new-report.html:134-146`). The
+   master-data `.sw` is 20px wider and lives inside a `.sysed-param`; the grid's
+   tick is the mockup's `.inc-switch`, so it is ported rather than borrowed. */
+.inc-switch { display: inline-flex; align-items: center; gap: 9px; color: var(--muted);
+    font-size: 12.5px; cursor: pointer; user-select: none; }
+.inc-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.inc-switch .tr { position: relative; flex: 0 0 34px; width: 34px; height: 20px; border-radius: 10px;
+    background: var(--rule); transition: background .16s ease; }
+.inc-switch .tr::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+    border-radius: 50%; background: var(--card); box-shadow: 0 1px 2px rgba(16, 32, 56, .18);
+    transition: transform .16s ease; }
+.inc-switch input:checked + .tr { background: var(--blue); }
+.inc-switch input:checked + .tr::after { transform: translateX(14px); }
+.inc-switch input:focus-visible + .tr { box-shadow: 0 0 0 3px var(--blue-tint); }
+.inc-switch .tx { white-space: nowrap; }
+
+/* --- the pending panel ---
+   A tab that is reachable but unbuilt says what will be there, in the same
+   frame the finished panel will use, so nothing about the page's shape
+   changes when it lands. */
+.pending-panel {
+    display: flex;
+    gap: 12px;
+    padding: 16px 18px;
+    border: 1px dashed var(--rule);
+    border-radius: 13px;
+    background: var(--surface);
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--muted);
+}
+.pending-panel svg { width: 17px; height: 17px; flex: 0 0 17px; margin-top: 1px; stroke: var(--faint); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pending-panel b { color: var(--ink); font-weight: 600; }
+
+/* --- the action bar --- */
+.acts { display: flex; align-items: center; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
+.acts .btn { white-space: nowrap; }
+.acts .spacer { margin-left: auto; }
+/* mockup new-report.html:531 — the note is pushed to the right edge and
+   carries a green dot; the dot's static override is what keeps it from
+   inheriting the topbar's shadowed badge style.
+   The dot is the one place the user asked for the BRIGHT green regardless of
+   theme (29 Des 2026): the mockup screenshots they compare against run in dark
+   mode, where `--ok` is #4EC08D, so a light-theme #16784A read as "warnanya
+   masih ga sesuai". A literal, not a new token: no other element wants it. */
+.acts .save { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--faint); }
+.acts .save .dot { position: static; box-shadow: none; width: 6px; height: 6px; border-radius: 50%; background: #4EC08D; }
+
+@media (max-width: 860px) {
+    .doors { grid-template-columns: 1fr; }
+    .fields { grid-template-columns: 1fr; }
+    .context-grid { grid-template-columns: 1fr; }
+    .report-header { flex-direction: column; }
+}
+
+/* ============================================================
+   Date picker — the mockup's own calendar (mockup/_ui.css:490)
+   ============================================================
+   A native `<input type=date>` opens the browser's calendar, which is chrome
+   the page cannot paint and which turns white in dark mode. The mockup keeps
+   the native input as the value source and puts an app-owned button over it.
+
+   `opacity: 0` on the native input is not the "anti-flash" rule being broken:
+   that rule is about an element a reader is supposed to SEE arriving blank.
+   This input is deliberately never seen — the button beside it is the control
+   — and it stays focusable so a required `type=date` still validates. */
+.native-date { position: relative; display: block; }
+.native-date > input[type="date"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+.date-control {
+    width: 100%;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 12px;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13.5px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s;
+}
+.date-control:hover { border-color: var(--blue-line); }
+.native-date.open > .date-control { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-tint2); }
+.native-date.empty > .date-control .date-label { color: var(--faint); }
+.date-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.date-control svg {
+    width: 16px; height: 16px; flex: none;
+    stroke: var(--faint); fill: none;
+    stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.date-pop {
+    position: fixed;
+    z-index: 70;
+    width: 272px;
+    padding: 12px;
+    border: 1px solid var(--rule);
+    border-radius: 13px;
+    background: var(--card);
+    box-shadow: 0 18px 44px rgba(16, 35, 58, .2);
+}
+.dp-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+.dp-head b { font-size: 13px; font-weight: 600; color: var(--ink); }
+.dp-nav {
+    width: 28px; height: 28px;
+    display: grid; place-items: center;
+    border: 0; border-radius: 7px;
+    background: transparent; color: var(--muted);
+    cursor: pointer;
+}
+.dp-nav:hover { background: var(--blue-tint2); color: var(--blue-deep); }
+.dp-nav svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dp-dow { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: 2px; }
+.dp-dow span {
+    height: 26px; display: grid; place-items: center;
+    font-size: 10.5px; font-weight: 700; letter-spacing: .04em;
+    text-transform: uppercase; color: var(--faint);
+}
+.dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.dp-d {
+    height: 30px; display: grid; place-items: center;
+    border: 0; border-radius: 7px;
+    background: transparent; color: var(--ink);
+    font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.dp-d:hover { background: var(--blue-tint2); color: var(--blue-deep); }
+.dp-d.other { color: var(--faint); }
+.dp-d.today { box-shadow: inset 0 0 0 1px var(--blue-line); }
+.dp-d.on { background: var(--blue); color: var(--on-blue); font-weight: 600; }
+.dp-d.on:hover { background: var(--blue-deep); color: var(--on-blue); }
+.dp-foot { display: flex; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule); }
+.dp-foot button {
+    border: 0; border-radius: 6px;
+    background: transparent; color: var(--blue-deep);
+    font: inherit; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; padding: 4px 6px;
+}
+.dp-foot button:hover { background: var(--blue-tint2); }
