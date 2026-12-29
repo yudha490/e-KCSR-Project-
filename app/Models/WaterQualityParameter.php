@@ -16,6 +16,10 @@ class WaterQualityParameter extends Model
 {
     protected $guarded = [];
 
+    /** The parameters unticked on this visit — deliberately not tested, not
+     *  merely left blank. */
+    protected $casts = ['not_tested' => 'array'];
+
     public function reportSystem(): BelongsTo
     {
         return $this->belongsTo(ReportSystem::class);

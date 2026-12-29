@@ -105,6 +105,104 @@ class NewReportTest extends TestCase
         $res->assertSee($engineer->name);
     }
 
+    /** The picker's rows must not be able to submit the grid: they used to carry
+     *  `form="opsForm"`, so every click on a pick row submitted the whole form
+     *  and Enter in a reading box did the same (measured 29 Dec 2026). */
+    public function test_a_pick_row_belongs_to_its_own_form(): void
+    {
+        $user = $this->engineer();
+        $plant = $this->plant();
+        $taken = PlantSystem::query()->create(['plant_id' => $plant->id, 'system_type' => 'OCWS',
+            'name' => 'Cooling tower 1', 'is_active' => true]);
+        PlantSystem::query()->create(['plant_id' => $plant->id, 'system_type' => 'OCWS',
+            'name' => 'Cooling tower 2', 'is_active' => true]);
+        $report = Report::query()->create([
+            'customer_id' => $plant->customer_id, 'plant_id' => $plant->id,
+            'system_type' => 'OCWS', 'visit_date' => '2026-12-01', 'status' => 'draft',
+        ]);
+        ReportSystem::query()->create([
+            'report_id' => $report->id, 'plant_system_id' => $taken->id,
+            'system_name_snapshot' => $taken->name, 'system_type_snapshot' => 'OCWS',
+        ]);
+
+        $html = $this->actingAs($user)
+            ->get("/engineer/new-report?tab=systems&draft={$report->id}"
+                ."&customer={$plant->customer_id}&plant={$plant->id}&program=OCWS&visit_date=2026-12-01")
+            ->assertOk()->getContent();
+
+        preg_match('/<div id="pickSysDlg".*?<\/div>\s*<\/div>\s*<\/div>/s', $html, $m);
+        $this->assertNotEmpty($m, 'the picker dialog is missing');
+        $this->assertStringNotContainsString('form="opsForm"', $m[0],
+            'a pick row still submits the grid form');
+        $this->assertStringContainsString('class="pick-form"', $m[0],
+            'a pick row has no form of its own');
+    }
+
+    /** A tab switch is NOT a save: it keeps what was typed in the browser and
+     *  writes nothing (user, 29 Dec 2026). The form must therefore carry no
+     *  `next` field, and the tab bar no save hook. */
+    public function test_the_tab_bar_does_not_save_the_grid(): void
+    {
+        $user = $this->engineer();
+        $plant = $this->plant();
+        $system = PlantSystem::query()->create(['plant_id' => $plant->id, 'system_type' => 'OCWS',
+            'name' => 'Cooling tower 1', 'is_active' => true]);
+        $report = Report::query()->create([
+            'customer_id' => $plant->customer_id, 'plant_id' => $plant->id,
+            'system_type' => 'OCWS', 'visit_date' => '2026-12-01', 'status' => 'draft',
+        ]);
+        ReportSystem::query()->create([
+            'report_id' => $report->id, 'plant_system_id' => $system->id,
+            'system_name_snapshot' => $system->name, 'system_type_snapshot' => 'OCWS',
+        ]);
+
+        $html = $this->actingAs($user)
+            ->get("/engineer/new-report?tab=systems&draft={$report->id}"
+                ."&customer={$plant->customer_id}&plant={$plant->id}&program=OCWS&visit_date=2026-12-01")
+            ->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('data-tab-save', $html,
+            'the tab bar still submits the grid');
+        $this->assertStringNotContainsString('name="next"', $html,
+            'the form still carries a next-tab field');
+        $this->assertStringContainsString('data-report-tabs', $html,
+            'the stash/restore hook is gone');
+        /* and Save draft is still off: it lands with the Reports page */
+        $this->assertMatchesRegularExpression(
+            '/<button type="submit" form=""\s+class="btn btn-ghost" disabled/', $html,
+            'Save draft was switched on before the Reports page exists');
+    }
+
+    /** General keeps its state in the URL, so the stash must skip it. A stale
+     *  empty `plant` poured back over the plant the URL had just chosen made
+     *  the picker blank and the program picker disabled — read by the user as
+     *  "choosing the program resets customer and plant" (29 Dec 2026). */
+    public function test_the_stash_skips_the_general_tab(): void
+    {
+        $html = $this->actingAs($this->engineer())
+            ->get('/engineer/new-report?tab=general')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression(
+            "/if \(current === 'general'\)/", $html,
+            'the general tab is back in the sessionStorage stash');
+        $this->assertStringContainsString("sessionStorage.removeItem(keyOf('general', null))", $html);
+    }
+
+    /** Every system on the Water tab uses the same input names
+     *  (`water[ca_hardness_mg_caco3_i]`), so a stash keyed only by tab poured
+     *  cooling tower A's readings into the make-up stream the moment the
+     *  capsule was switched (user screenshot, 29 Dec 2026). The key must carry
+     *  the system the panel is showing, read from the form's own hidden field. */
+    public function test_the_stash_key_carries_the_system(): void
+    {
+        $html = $this->actingAs($this->engineer())
+            ->get('/engineer/new-report?tab=general')->assertOk()->getContent();
+
+        $this->assertStringContainsString("form.querySelector('input[name=\"system\"]')", $html,
+            'the stash key no longer reads the system the panel is showing');
+        $this->assertStringContainsString("'ekcsr:tab:' + draftScope + ':' + (sys ? sys.value : '-') + ':' + tab", $html);
+    }
+
     /** A program the new plant does not run must not survive the switch
      *  (measured 29 Dec 2026: `OCWS` stayed selected after the plant changed,
      *  because the GET form resubmits the old program). */

@@ -141,18 +141,14 @@
                                         <a href="{{ $base(['edit' => $row->id]) }}" class="rowbtn" aria-label="Edit" title="Edit">
                                             <x-icon name="edit" class="h-4 w-4" />
                                         </a>
-                                        {{-- NO View on the Customers tab. The mockup's
-                                             customer row offers Edit · Plants · Delete and
-                                             nothing else (master.html:1281): the row already
-                                             prints every field the record holds, so a read-only
-                                             panel beside it answered the same question twice.
-                                             The other two tabs keep it — a plant and a system
-                                             both carry more than their row can print. --}}
-                                        @if ($tab !== 'customers')
-                                            <a href="{{ $base(['view' => $row->id]) }}" class="rowbtn" aria-label="View" title="View">
-                                                <x-icon name="eye" class="h-4 w-4" />
-                                            </a>
-                                        @endif
+                                        {{-- View is on every tab, the customers tab
+                                             included (user, 29 Dec 2026): the row prints
+                                             the record's short fields, and the panel is
+                                             where the rest of it — PICs and the custom
+                                             fields — can be read without opening Edit. --}}
+                                        <a href="{{ $base(['view' => $row->id]) }}" class="rowbtn" aria-label="View" title="View">
+                                            <x-icon name="eye" class="h-4 w-4" />
+                                        </a>
                                         {{-- the child list, opened in place so the reader
                                              keeps their row: "what is at this site?" is a
                                              question about the row they are on, not about
